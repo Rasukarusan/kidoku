@@ -15,6 +15,23 @@ describe('Book', () => {
   };
 
   describe('create', () => {
+    it('Software Design の月号は著者を技術評論社にする', () => {
+      const book = Book.create({
+        ...validParams,
+        title: 'SoftwareDesign 2018年4月号',
+        author: 'SoftwareDesign編集部',
+      });
+
+      expect(book.author).toBe('技術評論社');
+    });
+
+    it('更新で Software Design の月号になったら著者を技術評論社にする', () => {
+      const book = Book.create(validParams);
+      book.update({ title: 'software design 2022年7月号' });
+
+      expect(book.author).toBe('技術評論社');
+    });
+
     it('有効なパラメータで書籍を作成できる', () => {
       const book = Book.create(validParams);
 

@@ -110,7 +110,7 @@ async function main() {
       userId: user.id,
       sheetId: sheet.id,
       title: 'Software Design 2025年3月号',
-      author: 'Software Design',
+      author: '技術評論社',
       category: '技術',
       image:
         'http://books.google.com/books/content?id=placeholder_sd202503&printsec=frontcover&img=1&zoom=1&source=gbs_api',
@@ -174,7 +174,7 @@ async function main() {
       userId: user.id,
       sheetId: sheet.id,
       title: 'Software Design 2025年5月号',
-      author: 'Software Design',
+      author: '技術評論社',
       category: '技術',
       image:
         'http://books.google.com/books/content?id=placeholder_sd202505&printsec=frontcover&img=1&zoom=1&source=gbs_api',
@@ -302,7 +302,7 @@ async function main() {
       userId: user.id,
       sheetId: sheet.id,
       title: 'Software Design 2024年5月号',
-      author: 'Software Design',
+      author: '技術評論社',
       category: '技術',
       image:
         'http://books.google.com/books/content?id=placeholder_sd202405&printsec=frontcover&img=1&zoom=1&source=gbs_api',

@@ -1,3 +1,5 @@
+import { SoftwareDesign } from './software-design';
+
 export class Book {
   private constructor(
     private readonly _id: string | null,
@@ -101,6 +103,7 @@ export class Book {
       this._price = Book.normalizePrice(params.price);
     if (params.finished !== undefined) this._finished = params.finished;
     if (params.sheetId !== undefined) this._sheetId = params.sheetId;
+    this._author = SoftwareDesign.normalizeAuthor(this._title, this._author);
     this._updated = new Date();
   }
 
@@ -187,7 +190,10 @@ export class Book {
       params.userId,
       params.sheetId,
       params.title.trim(),
-      params.author?.trim() || '',
+      SoftwareDesign.normalizeAuthor(
+        params.title.trim(),
+        params.author?.trim() || '',
+      ),
       params.category?.trim() || '',
       params.image || '',
       params.impression || '',

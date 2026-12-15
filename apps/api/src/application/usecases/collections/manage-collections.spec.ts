@@ -83,6 +83,18 @@ describe('collection item use cases', () => {
     );
     expect(search.updateDocument.mock.calls[0][0]).toMatchObject({ memo: '' });
   });
+  it('sets the publisher as the author of a Software Design issue', async () => {
+    const { useCase, repository } = setup();
+    repository.types.mockResolvedValue([{ ...type, key: 'book' }]);
+    await useCase.saveItem('owner', undefined, {
+      ...input,
+      itemTypeId: 'book',
+      title: 'Software Design 2024年5月号',
+    });
+    expect(repository.saveItem.mock.calls[0][2].attributes).toMatchObject({
+      authors: ['技術評論社'],
+    });
+  });
   it('deduplicates memberships and commits an initial viewing log with the item', async () => {
     const { useCase, repository } = setup();
     const log = {

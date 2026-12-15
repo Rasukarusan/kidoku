@@ -18,6 +18,7 @@ import {
   validateRating,
   validateTitle,
 } from '../../../domain/models/item';
+import { SoftwareDesign } from '../../../domain/models/software-design';
 import { ISearchRepository } from '../../../domain/repositories/search';
 import { IUserRepository } from '../../../domain/repositories/user';
 
@@ -170,7 +171,11 @@ export class ManageCollectionsUseCase {
       input = { ...input, isPurchasable: undefined };
     const title = validateTitle(input.title);
     validateRating(input.rating);
-    const attributes = validateAttributes(type.definition, input.attributes);
+    const validated = validateAttributes(type.definition, input.attributes);
+    const attributes =
+      input.itemTypeId === 'book' && SoftwareDesign.isIssueTitle(title)
+        ? { ...validated, authors: [SoftwareDesign.PUBLISHER] }
+        : validated;
     if (
       input.category.length > 120 ||
       input.imageUrl.length > 255 ||

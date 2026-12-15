@@ -110,4 +110,24 @@ describe('SoftwareDesign', () => {
       expect(sd!.yearMonth).toBe('202503');
     });
   });
+
+  describe('normalizeAuthor', () => {
+    it.each([
+      'Software Design 2024年5月号',
+      'software design 2022年7月号',
+      'SoftwareDesign 2018年4月号',
+      'ソフトウェアデザイン2020年1月号',
+    ])('%s は著者を技術評論社にする', (title) => {
+      expect(SoftwareDesign.normalizeAuthor(title, 'Software Design')).toBe(
+        '技術評論社',
+      );
+    });
+
+    it.each(['Clean Software Design', 'WEB+DB PRESS Vol.136'])(
+      '%s は著者を変えない',
+      (title) => {
+        expect(SoftwareDesign.normalizeAuthor(title, '著者')).toBe('著者');
+      },
+    );
+  });
 });
