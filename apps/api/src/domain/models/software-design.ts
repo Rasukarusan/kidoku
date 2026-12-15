@@ -1,4 +1,10 @@
 export class SoftwareDesign {
+  static readonly PUBLISHER = '技術評論社';
+
+  // 「Software Design 2024年5月号」「SoftwareDesign 2018年4月号」「ソフトウェアデザイン2020年1月号」
+  private static readonly ISSUE_TITLE =
+    /(?:software\s*design|ソフトウェアデザイン)\s*(\d{4})\s*年\s*(\d{1,2})\s*月号/i;
+
   private constructor(
     private readonly _yearMonth: string,
     private readonly _title: string,
@@ -62,7 +68,7 @@ export class SoftwareDesign {
       imageUrl,
       `${yearStr}-${monthStr}-01`,
       isbn,
-      '技術評論社',
+      SoftwareDesign.PUBLISHER,
       'プログラミング/技術雑誌',
       imageUrl,
       `Software Design ${year}年${month}月号`,
@@ -142,25 +148,20 @@ export class SoftwareDesign {
     return `https://gihyo.jp/assets/images/cover/${yearStr}/thumb/TH800_64${yearMonth}.jpg`;
   }
 
+  static isIssueTitle(title: string): boolean {
+    return this.extractYearMonthFromTitle(title) !== null;
+  }
+
+  // 月号は検索元・入力のしかたによらず、著者を発行元にそろえる
+  static normalizeAuthor(title: string, author: string): string {
+    return this.isIssueTitle(title) ? this.PUBLISHER : author;
+  }
+
   private static extractYearMonthFromTitle(
     title: string,
   ): { year: number; month: number } | null {
-    const pattern1 = title.match(/Software Design (\d{4})年(\d{1,2})月号/);
-    if (pattern1) {
-      return {
-        year: parseInt(pattern1[1], 10),
-        month: parseInt(pattern1[2], 10),
-      };
-    }
-
-    const pattern2 = title.match(/ソフトウェアデザイン (\d{4})年(\d{1,2})月号/);
-    if (pattern2) {
-      return {
-        year: parseInt(pattern2[1], 10),
-        month: parseInt(pattern2[2], 10),
-      };
-    }
-
-    return null;
+    const match = title.match(this.ISSUE_TITLE);
+    if (!match) return null;
+    return { year: parseInt(match[1], 10), month: parseInt(match[2], 10) };
   }
 }
