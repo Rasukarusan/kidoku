@@ -19,7 +19,7 @@
 # 注意:
 #   - Claude Code on the Web 専用（Playwright v1.50.0 + headless Chromium）
 #   - 開発サーバーが起動していない場合は自動起動する
-#   - 裏口ログインが有効な環境を前提とする
+#   - ローカルのテストDBにシードを投入済みの環境を前提とする
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -171,15 +171,11 @@ await context.route('**/fonts.gstatic.com/**', route => route.abort());
 
 const page = await context.newPage();
 
-// 裏口ログイン
+// テスト用セッションの設定
 if (login) {
   try {
-    const csrfRes = await page.request.get('http://localhost:3000/api/auth/csrf');
-    const { csrfToken } = await csrfRes.json();
-    await page.request.post('http://localhost:3000/api/auth/callback/backdoor', {
-      form: { csrfToken, email: 'test@example.com' },
-      maxRedirects: 0,
-    });
+    const { default: helper } = await import('${PROJECT_ROOT}/apps/web/e2e/testSession.js');
+    await helper.installTestSession(page);
     console.log('✓ ログイン完了');
   } catch (e) {
     console.error('⚠ ログイン失敗:', e.message);
@@ -242,18 +238,14 @@ await context.route('**/fonts.gstatic.com/**', route => route.abort());
 
 const page = await context.newPage();
 
-// 裏口ログイン
+// テスト用セッションの設定
 if (login) {
   try {
-    const csrfRes = await page.request.get('http://localhost:3000/api/auth/csrf');
-    const { csrfToken } = await csrfRes.json();
-    await page.request.post('http://localhost:3000/api/auth/callback/backdoor', {
-      form: { csrfToken, email: 'test@example.com' },
-      maxRedirects: 0,
-    });
+    const { default: helper } = await import('${PROJECT_ROOT}/apps/web/e2e/testSession.js');
+    await helper.installTestSession(page);
     console.log('✓ ログイン完了');
   } catch (e) {
-    console.error('⚠ ログイン失敗（--no-login で裏口ログインをスキップ可能）:', e.message);
+    console.error('⚠ ログイン失敗（--no-login でテスト用セッションの設定をスキップ可能）:', e.message);
   }
 }
 

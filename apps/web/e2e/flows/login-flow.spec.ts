@@ -1,13 +1,13 @@
-import { test, expect, backdoorLogin } from '../fixtures'
+import { test, expect, loginForTest } from '../fixtures'
 
 /**
  * ログインフローE2Eテスト
  *
- * 裏口ログインによる認証フロー全体をテスト
+ * テスト用セッションの設定による認証フロー全体をテスト
  * セッション取得 → 認証付きページアクセス → GraphQLクエリ → ログアウト
  */
 test.describe('ログインフロー', () => {
-  test('裏口ログイン → セッション確認 → 認証付きページアクセス → GraphQLクエリ', async ({
+  test('テスト用セッションの設定 → セッション確認 → 認証付きページアクセス → GraphQLクエリ', async ({
     page,
   }) => {
     // ---- Step 1: ログイン前はセッションがない ----
@@ -15,8 +15,8 @@ test.describe('ログインフロー', () => {
     const preSession = await preSessionRes.json()
     expect(preSession.user).toBeUndefined()
 
-    // ---- Step 2: 裏口ログイン ----
-    await backdoorLogin(page)
+    // ---- Step 2: テスト用セッションの設定 ----
+    await loginForTest(page)
 
     // ---- Step 3: セッション確認 ----
     const sessionRes = await page.request.get('/api/auth/session')

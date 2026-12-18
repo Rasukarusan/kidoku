@@ -1,8 +1,13 @@
-import { test, expect, backdoorLogin } from './fixtures'
+import { test, expect, loginForTest } from './fixtures'
 
 test.describe('認証', () => {
-  test('裏口ログインでセッションが取得できる', async ({ page }) => {
-    await backdoorLogin(page)
+  test('Googleのみをログイン方法として公開する', async ({ page }) => {
+    const providers = await page.request.get('/api/auth/providers')
+    expect(Object.keys(await providers.json())).toEqual(['google'])
+  })
+
+  test('テスト用セッションの設定でセッションが取得できる', async ({ page }) => {
+    await loginForTest(page)
 
     // セッション確認: /api/auth/session がユーザー情報を返す
     const sessionRes = await page.request.get('/api/auth/session')
