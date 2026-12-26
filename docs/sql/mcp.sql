@@ -1,4 +1,5 @@
--- Additive MCP schema for installations managed with prisma db push.
+-- Additive MCP schema for databases that predate the collection migration.
+-- collection-model.sql adds mcp_grants.scope afterwards.
 -- No foreign keys: this project uses Prisma relationMode = "prisma".
 CREATE TABLE `mcp_clients` (
   `id` VARCHAR(64) NOT NULL,

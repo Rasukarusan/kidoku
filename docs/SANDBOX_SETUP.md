@@ -31,7 +31,7 @@ SANDBOX=1 bash scripts/sandbox-setup.sh
 
 ### AI Agent 自律開発の仕組み
 
-- **`.claude/hooks.json`**: SessionStart Hook でセッション開始時に `sandbox-setup.sh` を自動実行
+- **`.claude/settings.json` の `hooks`**: SessionStart Hook でセッション開始時に `sandbox-setup.sh` を自動実行
 - **`.claude/settings.json`**: Docker・Prisma・curl 等のコマンドを事前許可し、agent の自律動作を阻害しない
 - **`scripts/ui-check.sh`**: 変更後のUI確認を自動化。指定パスのスクリーンショットを撮影し、Read ツールで画像確認が可能
 
@@ -53,10 +53,15 @@ SANDBOX=1 bash scripts/sandbox-setup.sh
 
 ## 手順
 
-### 1. 依存パッケージのインストール
+### 1. 依存パッケージのインストールと Prisma クライアント生成
 
 ```bash
 pnpm install
+```
+
+```bash
+PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 pnpm --filter web exec prisma generate
+PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 pnpm --filter api exec prisma generate
 ```
 
 ### 2. 環境変数ファイルの準備
@@ -120,19 +125,21 @@ docker compose ps
 
 `kidoku_db` と `kidoku-meilisearch-1` が `Up` になっていることを確認。
 
-> **MeiliSearch のバージョン不一致エラー**: `failed to infer the version of the database` が出た場合は、データディレクトリをクリアして再起動:
+> **MeiliSearch のバージョン不一致エラー**: `failed to infer the version of the database` が出た場合（クローン直後も、データディレクトリに `.gitkeep` があるため必ず発生する）は、データディレクトリをクリアして再起動:
 > ```bash
 > docker compose rm -f meilisearch
 > rm -rf docker/meilisearch/data/meilisearch
 > docker compose up -d meilisearch
 > ```
 
-### 6. DB テーブル作成（Prisma db push）
+### 6. DB テーブル作成
 
 ```bash
 DATABASE_URL="mysql://dev:pass@localhost:13306/kidoku" \
-  npx prisma db push --schema=apps/web/prisma/schema.prisma
+  pnpm --filter web db:initialize
 ```
+
+空のDBにだけ実行できる。テーブルがある場合はエラーで終了し、何も変更しない。`prisma db push` は使用しない。
 
 ### 7. テーブル作成確認
 
@@ -140,19 +147,13 @@ DATABASE_URL="mysql://dev:pass@localhost:13306/kidoku" \
 docker exec kidoku_db mysql -u dev -ppass kidoku -e "SHOW TABLES;"
 ```
 
-以下のテーブルが作成されていれば成功:
+`collections`、`items`、`item_types`、`collection_items`、`item_logs`、`users` などが表示されれば成功。
+次のコマンドでも確認できる（読み取りのみ）。
 
-| テーブル名 |
-|---|
-| accounts |
-| ai_summaries |
-| books |
-| sessions |
-| sheets |
-| template_books |
-| users |
-| verificationtokens |
-| yearly_top_books |
+```bash
+DATABASE_URL="mysql://dev:pass@localhost:13306/kidoku" \
+  pnpm --filter web db:check
+```
 
 ### 8. シードデータ投入（オプション）
 
@@ -161,6 +162,13 @@ docker exec kidoku_db mysql -u dev -ppass kidoku -e "SHOW TABLES;"
 ```bash
 DATABASE_URL="mysql://dev:pass@localhost:13306/kidoku" \
   npx tsx apps/web/prisma/seed.ts
+```
+
+投入した本を検索できるように、MeiliSearch へ登録する。`books` インデックスは削除して作り直される。
+
+```bash
+DATABASE_URL="mysql://dev:pass@localhost:13306/kidoku" \
+  node scripts/seed-meilisearch.js
 ```
 
 ### 9. 各アプリの環境変数ファイルを作成
@@ -185,14 +193,7 @@ DATABASE_URL="mysql://dev:pass@localhost:13306/kidoku"
 MEILI_HOST=http://localhost:7700
 ```
 
-### 10. Prisma クライアント生成
-
-```bash
-PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 npx prisma generate --schema=apps/web/prisma/schema.prisma
-PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 npx prisma generate --schema=apps/api/prisma/schema.prisma
-```
-
-### 11. 開発サーバー起動
+### 10. 開発サーバー起動
 
 **バックエンド（NestJS API）**:
 
@@ -210,7 +211,7 @@ pnpm --filter web dev
 
 `✓ Ready` が表示されれば成功。
 
-### 12. 動作確認
+### 11. 動作確認
 
 **フロントエンド**:
 
@@ -231,24 +232,10 @@ curl -s http://localhost:4000/graphql -X POST \
 **バックエンド（認証付きでデータ取得）**:
 
 GraphQL の `sheets` / `books` クエリは HMAC-SHA256 署名が必要。
-以下のスクリプトでテストユーザーの作成からデータ取得まで確認できる（手順8でseed実行済みの場合、手順1・2はスキップ可）。
+手順8のシードを投入した状態で、以下のスクリプトを実行する。
 
 ```bash
-# 1. テストユーザー作成
-docker exec kidoku_db mysql -u dev -ppass kidoku -e "
-  INSERT IGNORE INTO users (id, name, email, admin)
-  VALUES ('test-user-id', 'testuser', 'test@example.com', 0);
-"
-
-# 2. テストデータ投入（シート＋本）
-docker exec kidoku_db mysql -u dev -ppass kidoku -e "
-  INSERT IGNORE INTO sheets (id, user_id, name, \`order\`)
-  VALUES (1, 'test-user-id', 'テスト本棚', 1);
-  INSERT IGNORE INTO books (id, user_id, sheet_id, title, author, category, image, impression, memo, is_public_memo, is_purchasable, created, updated)
-  VALUES (1, 'test-user-id', 1, 'リーダブルコード', 'Dustin Boswell', '技術書', 'https://example.com/image.jpg', '5', 'テストメモ', 0, 0, NOW(), NOW());
-"
-
-# 3. 署名付き GraphQL クエリで取得
+# 署名付き GraphQL クエリで取得
 node -e "
 const crypto = require('crypto');
 const http = require('http');
@@ -282,8 +269,8 @@ function query(label, body) {
   await query('books',  JSON.stringify({ query: '{ books { id title author } }' }));
 })();
 "
-# → sheets: {"data":{"sheets":[{"id":"1","name":"テスト本棚"}]}}
-# → books:  {"data":{"books":[{"id":"1","title":"リーダブルコード","author":"Dustin Boswell"}]}}
+# → sheets: {"data":{"sheets":[{"id":"1","name":"本棚"}]}}
+# → books:  {"data":{"books":[...]}}（19冊）
 ```
 
 ## 裏口ログイン（Playwright でのセッション取得）
@@ -376,9 +363,9 @@ docker compose up -d
 # テーブルが存在するか確認
 docker exec kidoku_db mysql -u dev -ppass kidoku -e "SHOW TABLES;"
 
-# テーブルがなければ再作成
+# テーブルがなければ再作成（空DBのみ）
 DATABASE_URL="mysql://dev:pass@localhost:13306/kidoku" \
-  npx prisma db push --schema=apps/web/prisma/schema.prisma
+  pnpm --filter web db:initialize
 
 # データがなければシード再投入
 DATABASE_URL="mysql://dev:pass@localhost:13306/kidoku" \

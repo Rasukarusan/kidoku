@@ -67,10 +67,14 @@ GET / DELETE のストリーム・セッション操作には 405 を返しま�
 Google 側のリダイレクト URI は既存の `/api/auth/callback/google` のままです。
 Google への新しいクライアント登録は必要ありません。
 
-デプロイ前にスキーマを反映し、Prisma Client を再生成します。
+新しい空DBは `pnpm --filter web db:initialize` で MCP のテーブルも作成されます。
+旧Book/Sheetモデルの既存DBに `mcp_grants` がなければ、先に `docs/sql/mcp.sql` を適用し、続けて [COLLECTION_MIGRATION.md](./COLLECTION_MIGRATION.md) の移行を実行します。
+`mcp_grants.scope` は、このコレクション移行で追加されます。
+`prisma db push` は使用しません。
+
+デプロイ前に Prisma Client を再生成します。
 
 ```sh
-pnpm --filter web exec prisma db push
 pnpm --filter web exec prisma generate
 pnpm --filter api exec prisma generate
 ```
@@ -78,7 +82,6 @@ pnpm --filter api exec prisma generate
 追加するテーブルは `mcp_clients`（動的クライアント登録）と `mcp_grants`（ユーザーごとの接続）です。
 `mcp_grants.client_id` は登録 ID または CIMD の URL で、接続時のアプリ名を `client_name` に保持します。
 両アプリの Prisma スキーマに同じ定義を追加しています。
-追加スキーマの SQL は `docs/sql/mcp.sql` にあります。
 
 ローカルの裏口ログインを有効にしている場合、その NextAuth セッションでも認可を検証できます。
 本番では既存の運用どおり `NEXT_PUBLIC_ENABLE_BACKDOOR_LOGIN=false` にします。
