@@ -16,6 +16,7 @@ import { useSession } from 'next-auth/react'
 import { useSetAtom } from 'jotai'
 import { openLoginModalAtom } from '@/store/modal/atom'
 import { Label } from '../Label'
+import { stripMarkdownImages } from '@/utils/markdown'
 import { MaskingHint } from '@/components/label/MaskingHint'
 import { getSheetsQuery } from '@/features/sheet/api'
 import { getBookCategoriesQuery } from '@/features/books/api'
@@ -74,6 +75,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
   )
   const sheets = sheetsData?.sheets || []
   const [loading, setLoading] = useState(false)
+  const [imageUploading, setImageUploading] = useState(false)
   const [book, setBook] = useState(null)
   const [error, setError] = useState('')
   const [sheet, setSheet] = useState<{ id: number; name: string }>({
@@ -352,13 +354,14 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
               </select>
             )}
             <div className="text-xs text-gray-500">
-              {book?.memo?.length || 0} 文字
+              {stripMarkdownImages(book?.memo || '').length} 文字
             </div>
           </div>
         </div>
         <MarkdownEditor
           value={book?.memo || ''}
           onChange={(memo) => setBook({ ...book, memo })}
+          onUploadingChange={setImageUploading}
           minHeight="200px"
         />
         <ToggleButton
@@ -427,7 +430,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
           className="flex h-12 w-full items-center justify-center rounded-b-md bg-blue-600 font-bold text-white transition-colors hover:bg-blue-700 disabled:bg-gray-400"
           onClick={() => (session ? onClickAdd() : setOpenLoginModal(true))}
           tabIndex={6}
-          disabled={loading}
+          disabled={loading || imageUploading}
         >
           {loading && (
             <Loading className="mr-2 h-[18px] w-[18px] border-[3px] border-white" />

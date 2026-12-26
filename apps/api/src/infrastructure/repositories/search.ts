@@ -19,12 +19,12 @@ export class SearchRepository implements ISearchRepository {
 
   async addDocuments(documents: BookSearchDocument[]): Promise<void> {
     const index = this.client.index(INDEX_NAME);
-    await index.addDocuments(documents);
+    await index.addDocuments(documents.map((d) => this.withoutImages(d)));
   }
 
   async updateDocument(document: BookSearchDocument): Promise<void> {
     const index = this.client.index(INDEX_NAME);
-    await index.addDocuments([document]);
+    await index.addDocuments([this.withoutImages(document)]);
   }
 
   async search(query: string, page = 1): Promise<SearchResult> {
@@ -90,6 +90,14 @@ export class SearchRepository implements ISearchRepository {
         return;
       throw error;
     }
+  }
+
+  /** 画像のURLが検索にヒットしたり結果に表示されたりしないよう、画像記法を除く */
+  private withoutImages(document: BookSearchDocument): BookSearchDocument {
+    return {
+      ...document,
+      memo: document.memo.replace(/!\[[^\]]*\]\((?:\\.|[^)\\])*\)\s*/g, ''),
+    };
   }
 
   private maskMemo(memo: string): string {

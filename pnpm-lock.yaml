@@ -196,6 +196,9 @@ importers:
       '@tiptap/extension-paragraph':
         specifier: 2.27.2
         version: 2.27.2(@tiptap/core@2.27.2(@tiptap/pm@2.27.2))
+      '@tiptap/pm':
+        specifier: 2.27.2
+        version: 2.27.2
       '@vercel/analytics':
         specifier: ^1.2.2
         version: 1.6.1(next@14.2.35(@babel/core@7.29.0)(@playwright/test@1.58.2)(babel-plugin-macros@3.1.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react@18.3.1)(svelte@4.2.20)(vue@3.5.28(typescript@5.8.2))

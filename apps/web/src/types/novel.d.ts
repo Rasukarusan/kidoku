@@ -38,6 +38,7 @@ declare module 'novel/extensions' {
   export function createSuggestionItems(
     items: SuggestionItem[]
   ): SuggestionItem[]
+  export const renderItems: any
   export function handleCommandNavigation(
     event: KeyboardEvent
   ): true | undefined

@@ -1,4 +1,5 @@
 import { MeiliSearch } from 'meilisearch';
+import { BookSearchDocument } from '../../domain/repositories/search';
 import { SearchRepository } from './search';
 
 it('treats an absent search index as already deleted', async () => {
@@ -26,4 +27,20 @@ it('does not hide authentication errors while invalidating private search data',
   await expect(
     new SearchRepository(client as unknown as MeiliSearch).deleteDocument('99'),
   ).rejects.toBe(error);
+});
+
+it('indexes memos without image URLs', async () => {
+  const addDocuments = jest.fn();
+  const client = { index: jest.fn().mockReturnValue({ addDocuments }) };
+  const document = {
+    id: '1',
+    memo: '前\n\n![](https://example.com/a.webp)\n\n後',
+  } as BookSearchDocument;
+  const repository = new SearchRepository(client as unknown as MeiliSearch);
+  await repository.addDocuments([document]);
+  await repository.updateDocument(document);
+  expect(addDocuments.mock.calls).toEqual([
+    [[{ id: '1', memo: '前\n\n後' }]],
+    [[{ id: '1', memo: '前\n\n後' }]],
+  ]);
 });
