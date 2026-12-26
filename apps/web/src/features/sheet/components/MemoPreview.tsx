@@ -69,6 +69,8 @@ export const MemoPreview: React.FC<MemoPreviewProps> = ({
               {children}
             </a>
           ),
+          // 抜粋では画像を出さず、本文だけを見せる
+          img: () => null,
         }}
       >
         {memo}

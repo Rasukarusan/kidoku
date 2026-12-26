@@ -1,4 +1,8 @@
-import { expandBlankLines, serializeParagraphPreservingBlank } from './markdown'
+import {
+  expandBlankLines,
+  serializeParagraphPreservingBlank,
+  stripMarkdownImages,
+} from './markdown'
 
 const NBSP = String.fromCharCode(0xa0)
 
@@ -55,5 +59,21 @@ describe('serializeParagraphPreservingBlank()', () => {
     const state = createFakeState()
     serializeParagraphPreservingBlank(state, { childCount: 1 })
     expect(state.calls).toEqual(['renderInline', 'closeBlock'])
+  })
+})
+
+describe('stripMarkdownImages()', () => {
+  it('画像だけを取り除き、本文とリンクは残すこと', () => {
+    expect(
+      stripMarkdownImages(
+        '前\n\n![](https://example.com/a.webp)\n\n後 [リンク](https://example.com)'
+      )
+    ).toBe('前\n\n後 [リンク](https://example.com)')
+  })
+
+  it('URLにエスケープされた括弧があっても残骸を残さないこと', () => {
+    expect(
+      stripMarkdownImages('![図](https://example.com/a\\(1\\).png)後')
+    ).toBe('後')
   })
 })

@@ -1,3 +1,4 @@
+import { stripMarkdownImages } from '@/utils/markdown'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { Book } from '@/types/book'
@@ -116,7 +117,7 @@ export default function BookPage({ book: initialBook }: BookPageProps) {
   if (book.isPublicMemo && book.memo) {
     bookJsonLd.review = {
       '@type': 'Review',
-      reviewBody: book.memo,
+      reviewBody: stripMarkdownImages(book.memo),
       ...(book.user?.name
         ? { author: { '@type': 'Person', name: book.user.name } }
         : {}),

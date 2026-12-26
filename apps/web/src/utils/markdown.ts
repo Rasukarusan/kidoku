@@ -29,6 +29,14 @@ export const expandBlankLines = (markdown: string): string => {
   })
 }
 
+/**
+ * Markdownの画像記法を取り除く。
+ *
+ * 一覧の抜粋や文字数など、画像のURLを本文として扱いたくない箇所で使う。
+ */
+export const stripMarkdownImages = (markdown: string): string =>
+  markdown.replace(/!\[[^\]]*\]\((?:\\.|[^)\\])*\)\s*/g, '')
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
@@ -51,6 +59,19 @@ export const serializeParagraphPreservingBlank = (
   } else {
     state.renderInline(node)
   }
+  state.closeBlock(node)
+}
+
+/**
+ * tiptap-markdown用の画像直列化関数。
+ *
+ * 標準実装はインライン画像を前提としていてブロックを閉じないため、
+ * 画像の直後の段落が同じ行につながってしまう。
+ */
+export const serializeImageAsBlock = (state: any, node: any): void => {
+  const alt = state.esc(node.attrs.alt || '')
+  const src = node.attrs.src.replace(/[()]/g, '\\$&')
+  state.write(`![${alt}](${src})`)
   state.closeBlock(node)
 }
 

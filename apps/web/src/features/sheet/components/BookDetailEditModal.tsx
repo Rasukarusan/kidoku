@@ -14,6 +14,7 @@ import { BookCreatableSelectBox } from '@/components/input/BookCreatableSelectBo
 import { Tooltip } from 'react-tooltip'
 import { Label } from '@/components/input/Label'
 import { HintIcon } from '@/components/icon/HintIcon'
+import { stripMarkdownImages } from '@/utils/markdown'
 import { MaskingHint } from '@/components/label/MaskingHint'
 import { SheetSelectBox } from '@/components/input/SheetSelectBox'
 import { SuiPriceInput } from '@/components/input/SuiPriceInput'
@@ -53,6 +54,7 @@ export const BookDetailEditModal: React.FC<Props> = ({
   setBook,
   loading,
 }) => {
+  const [imageUploading, setImageUploading] = useState(false)
   const [diff, setDiff] = useState({
     title: false,
     author: false,
@@ -168,12 +170,13 @@ export const BookDetailEditModal: React.FC<Props> = ({
             <MaskingHint />
           </div>
           <div className="text-xs text-gray-500">
-            {book?.memo?.length || 0} 文字
+            {stripMarkdownImages(book?.memo || '').length} 文字
           </div>
         </div>
         <MarkdownEditor
           value={book?.memo || ''}
           onChange={(memo) => setBook({ ...book, memo })}
+          onUploadingChange={setImageUploading}
           minHeight="200px"
           className={diff.memo ? 'ring-2 ring-yellow-400' : ''}
         />
@@ -249,7 +252,7 @@ export const BookDetailEditModal: React.FC<Props> = ({
         className="mx-auto flex h-10 w-full items-center justify-center rounded-md bg-green-600 px-4 py-1 font-bold text-white hover:bg-green-700 disabled:bg-green-800"
         onClick={onClick}
         tabIndex={6}
-        disabled={loading}
+        disabled={loading || imageUploading}
       >
         {loading && (
           <Loading className="mr-2 h-[18px] w-[18px] border-[3px] border-white" />

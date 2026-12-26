@@ -86,6 +86,13 @@ export const Memo: React.FC<MemoProps> = ({ memo }) => {
           border-top: 2px solid var(--ui-divider);
           margin: 1rem 0;
         }
+        .memo-content img {
+          display: block;
+          max-width: 100%;
+          height: auto;
+          margin: 0.75rem 0;
+          border-radius: 0.5rem;
+        }
         .memo-content strong {
           font-weight: 600;
         }
@@ -100,6 +107,9 @@ export const Memo: React.FC<MemoProps> = ({ memo }) => {
             <a href={href} target="_blank" rel="noopener noreferrer">
               {children}
             </a>
+          ),
+          img: ({ src, alt }) => (
+            <img src={src} alt={alt ?? ''} loading="lazy" />
           ),
         }}
       >

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getLastModified, truncate } from '@/utils/string'
+import { stripMarkdownImages } from '@/utils/markdown'
 import { MemoPreview } from '@/features/sheet/components/MemoPreview'
 
 export interface Comment {
@@ -32,7 +33,7 @@ export const BookComment: React.FC<Props> = ({ comment }) => {
           className="mb-2 block text-xs font-bold sm:text-sm"
         >
           <div className="line-clamp-3">
-            <MemoPreview memo={truncate(memo, 120)} />
+            <MemoPreview memo={truncate(stripMarkdownImages(memo), 120)} />
           </div>
         </Link>
         <div className="flex items-center text-xs text-gray-500 sm:text-sm ">

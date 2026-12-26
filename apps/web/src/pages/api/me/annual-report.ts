@@ -1,3 +1,4 @@
+import { stripMarkdownImages } from '@/utils/markdown'
 import { readSheets, readBooks } from '@kidoku/reading-store'
 import { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession } from 'next-auth/next'
@@ -57,7 +58,7 @@ export default async function handler(
           image: book.image,
           impression: book.impression,
           finished: book.finished?.toISOString() ?? null,
-          memoLength: book.memo?.length ?? 0,
+          memoLength: stripMarkdownImages(book.memo ?? '').length,
         })),
       },
     })

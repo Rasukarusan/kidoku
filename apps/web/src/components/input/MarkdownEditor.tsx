@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useState, useMemo, useRef } from 'react'
 import {
   EditorRoot,
   EditorContent,
   EditorCommand,
   EditorCommandItem,
+  EditorCommandList,
   EditorCommandEmpty,
   EditorBubble,
   EditorBubbleItem,
@@ -20,6 +21,7 @@ import {
   handleCommandNavigation,
   Command,
   createSuggestionItems,
+  renderItems,
   MarkdownExtension,
 } from 'novel/extensions'
 import Paragraph from '@tiptap/extension-paragraph'
@@ -39,129 +41,138 @@ import {
   CheckSquare,
   Text,
   EyeOff,
+  ImagePlus,
 } from 'lucide-react'
+import type { EditorView } from '@tiptap/pm/view'
 import { cn } from '@/utils/cn'
+import { MEMO_IMAGE_TYPES } from '@/utils/imageUpload'
+import { uploadMemoImage } from '@/utils/memoImageUpload'
+import { MemoImage, uploadImagesAt } from './memo-image'
 
 // スラッシュコマンドの定義
-const suggestionItems = createSuggestionItems([
-  {
-    title: 'テキスト',
-    description: '通常のテキストを入力',
-    searchTerms: ['p', 'paragraph', 'text'],
-    icon: <Text className="h-4 w-4" />,
-    command: ({ editor, range }) => {
-      editor
-        .chain()
-        .focus()
-        .deleteRange(range)
-        .toggleNode('paragraph', 'paragraph')
-        .run()
+const createItems = (onPickImage: () => void) =>
+  createSuggestionItems([
+    {
+      title: '画像',
+      description: '画像をアップロードして差し込む',
+      searchTerms: ['image', 'photo', 'picture', 'img', 'gazou'],
+      icon: <ImagePlus className="h-4 w-4" />,
+      command: ({ editor, range }) => {
+        editor.chain().focus().deleteRange(range).run()
+        onPickImage()
+      },
     },
-  },
-  {
-    title: '見出し1',
-    description: '大きな見出し',
-    searchTerms: ['title', 'big', 'large', 'h1'],
-    icon: <Heading1 className="h-4 w-4" />,
-    command: ({ editor, range }) => {
-      editor
-        .chain()
-        .focus()
-        .deleteRange(range)
-        .setNode('heading', { level: 1 })
-        .run()
+    {
+      title: 'テキスト',
+      description: '通常のテキストを入力',
+      searchTerms: ['p', 'paragraph', 'text'],
+      icon: <Text className="h-4 w-4" />,
+      command: ({ editor, range }) => {
+        editor
+          .chain()
+          .focus()
+          .deleteRange(range)
+          .toggleNode('paragraph', 'paragraph')
+          .run()
+      },
     },
-  },
-  {
-    title: '見出し2',
-    description: '中くらいの見出し',
-    searchTerms: ['subtitle', 'medium', 'h2'],
-    icon: <Heading2 className="h-4 w-4" />,
-    command: ({ editor, range }) => {
-      editor
-        .chain()
-        .focus()
-        .deleteRange(range)
-        .setNode('heading', { level: 2 })
-        .run()
+    {
+      title: '見出し1',
+      description: '大きな見出し',
+      searchTerms: ['title', 'big', 'large', 'h1'],
+      icon: <Heading1 className="h-4 w-4" />,
+      command: ({ editor, range }) => {
+        editor
+          .chain()
+          .focus()
+          .deleteRange(range)
+          .setNode('heading', { level: 1 })
+          .run()
+      },
     },
-  },
-  {
-    title: '見出し3',
-    description: '小さな見出し',
-    searchTerms: ['small', 'h3'],
-    icon: <Heading3 className="h-4 w-4" />,
-    command: ({ editor, range }) => {
-      editor
-        .chain()
-        .focus()
-        .deleteRange(range)
-        .setNode('heading', { level: 3 })
-        .run()
+    {
+      title: '見出し2',
+      description: '中くらいの見出し',
+      searchTerms: ['subtitle', 'medium', 'h2'],
+      icon: <Heading2 className="h-4 w-4" />,
+      command: ({ editor, range }) => {
+        editor
+          .chain()
+          .focus()
+          .deleteRange(range)
+          .setNode('heading', { level: 2 })
+          .run()
+      },
     },
-  },
-  {
-    title: '箇条書き',
-    description: '箇条書きリストを作成',
-    searchTerms: ['bullet', 'list', 'unordered'],
-    icon: <List className="h-4 w-4" />,
-    command: ({ editor, range }) => {
-      editor.chain().focus().deleteRange(range).toggleBulletList().run()
+    {
+      title: '見出し3',
+      description: '小さな見出し',
+      searchTerms: ['small', 'h3'],
+      icon: <Heading3 className="h-4 w-4" />,
+      command: ({ editor, range }) => {
+        editor
+          .chain()
+          .focus()
+          .deleteRange(range)
+          .setNode('heading', { level: 3 })
+          .run()
+      },
     },
-  },
-  {
-    title: '番号付きリスト',
-    description: '番号付きリストを作成',
-    searchTerms: ['numbered', 'ordered', 'list'],
-    icon: <ListOrdered className="h-4 w-4" />,
-    command: ({ editor, range }) => {
-      editor.chain().focus().deleteRange(range).toggleOrderedList().run()
+    {
+      title: '箇条書き',
+      description: '箇条書きリストを作成',
+      searchTerms: ['bullet', 'list', 'unordered'],
+      icon: <List className="h-4 w-4" />,
+      command: ({ editor, range }) => {
+        editor.chain().focus().deleteRange(range).toggleBulletList().run()
+      },
     },
-  },
-  {
-    title: 'チェックリスト',
-    description: 'タスクリストを作成',
-    searchTerms: ['todo', 'task', 'checkbox'],
-    icon: <CheckSquare className="h-4 w-4" />,
-    command: ({ editor, range }) => {
-      editor.chain().focus().deleteRange(range).toggleTaskList().run()
+    {
+      title: '番号付きリスト',
+      description: '番号付きリストを作成',
+      searchTerms: ['numbered', 'ordered', 'list'],
+      icon: <ListOrdered className="h-4 w-4" />,
+      command: ({ editor, range }) => {
+        editor.chain().focus().deleteRange(range).toggleOrderedList().run()
+      },
     },
-  },
-  {
-    title: '引用',
-    description: '引用ブロックを作成',
-    searchTerms: ['quote', 'blockquote'],
-    icon: <Quote className="h-4 w-4" />,
-    command: ({ editor, range }) => {
-      editor.chain().focus().deleteRange(range).toggleBlockquote().run()
+    {
+      title: 'チェックリスト',
+      description: 'タスクリストを作成',
+      searchTerms: ['todo', 'task', 'checkbox'],
+      icon: <CheckSquare className="h-4 w-4" />,
+      command: ({ editor, range }) => {
+        editor.chain().focus().deleteRange(range).toggleTaskList().run()
+      },
     },
-  },
-  {
-    title: 'コード',
-    description: 'コードブロックを作成',
-    searchTerms: ['code', 'codeblock'],
-    icon: <Code className="h-4 w-4" />,
-    command: ({ editor, range }) => {
-      editor.chain().focus().deleteRange(range).toggleCodeBlock().run()
+    {
+      title: '引用',
+      description: '引用ブロックを作成',
+      searchTerms: ['quote', 'blockquote'],
+      icon: <Quote className="h-4 w-4" />,
+      command: ({ editor, range }) => {
+        editor.chain().focus().deleteRange(range).toggleBlockquote().run()
+      },
     },
-  },
-  {
-    title: '区切り線',
-    description: '水平線を挿入',
-    searchTerms: ['hr', 'divider', 'separator'],
-    icon: <Minus className="h-4 w-4" />,
-    command: ({ editor, range }) => {
-      editor.chain().focus().deleteRange(range).setHorizontalRule().run()
+    {
+      title: 'コード',
+      description: 'コードブロックを作成',
+      searchTerms: ['code', 'codeblock'],
+      icon: <Code className="h-4 w-4" />,
+      command: ({ editor, range }) => {
+        editor.chain().focus().deleteRange(range).toggleCodeBlock().run()
+      },
     },
-  },
-])
-
-// スラッシュコマンド拡張の設定
-const slashCommand = Command.configure({
-  suggestion: {
-    items: () => suggestionItems,
-  },
-})
+    {
+      title: '区切り線',
+      description: '水平線を挿入',
+      searchTerms: ['hr', 'divider', 'separator'],
+      icon: <Minus className="h-4 w-4" />,
+      command: ({ editor, range }) => {
+        editor.chain().focus().deleteRange(range).setHorizontalRule().run()
+      },
+    },
+  ])
 
 /**
  * 空段落（ユーザーがEnterで空けた行）を保持するParagraph拡張。
@@ -184,9 +195,14 @@ const ParagraphWithBlankLine = Paragraph.extend({
   },
 })
 
+const imageFiles = (data: DataTransfer | null): File[] =>
+  Array.from(data?.files ?? []).filter((file) => file.type.startsWith('image/'))
+
 interface MarkdownEditorProps {
   value: string
   onChange: (value: string) => void
+  /** 画像のアップロード中かどうかの変化を通知する（保存ボタンの制御用） */
+  onUploadingChange?: (uploading: boolean) => void
   className?: string
   minHeight?: string
 }
@@ -194,10 +210,41 @@ interface MarkdownEditorProps {
 export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   value,
   onChange,
+  onUploadingChange,
   className,
   minHeight = '300px',
 }) => {
   const [mounted, setMounted] = useState(false)
+
+  const viewRef = useRef<EditorView | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [uploadingCount, setUploadingCount] = useState(0)
+  const [imageError, setImageError] = useState('')
+
+  const uploadImages = useCallback(
+    async (view: EditorView, files: File[], pos: number) => {
+      setImageError('')
+      setUploadingCount((count) => count + 1)
+      try {
+        await uploadImagesAt(view, files, pos, uploadMemoImage)
+      } catch (error) {
+        setImageError((error as Error).message)
+      } finally {
+        setUploadingCount((count) => count - 1)
+      }
+    },
+    []
+  )
+
+  const uploading = uploadingCount > 0
+  useEffect(() => {
+    onUploadingChange?.(uploading)
+  }, [uploading, onUploadingChange])
+
+  const suggestionItems = useMemo(
+    () => createItems(() => fileInputRef.current?.click()),
+    []
+  )
 
   // Tiptap拡張機能の設定
   const extensions = useMemo(
@@ -256,10 +303,14 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       Placeholder.configure({
         placeholder: '感想やメモを入力... (「/」でコマンドメニュー)',
       }),
+      MemoImage,
       MarkdownExtension,
-      slashCommand,
+      Command.configure({
+        // render を渡さないと「/」を入力してもメニューが表示されない
+        suggestion: { items: () => suggestionItems, render: renderItems },
+      }),
     ],
-    []
+    [suggestionItems]
   )
 
   // 親の useEffect でセットされる初期値を onCreate 時点で拾うための ref（useMemoだと初回レンダリングの空文字を掴んだままになる）
@@ -331,12 +382,28 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
           border-top: 2px solid var(--ui-divider);
           margin: 1rem 0;
         }
+        .novel-editor .tiptap img {
+          display: block;
+          max-width: 100%;
+          height: auto;
+          margin: 0.75rem 0;
+          border-radius: 0.5rem;
+        }
+        .novel-editor .tiptap img.ProseMirror-selectednode {
+          outline: 2px solid var(--ui-link);
+          outline-offset: 2px;
+        }
+        .novel-editor .memo-image-uploading {
+          color: var(--ui-muted);
+          font-size: 0.875rem;
+        }
       `}</style>
       <EditorRoot>
         <EditorContent
           extensions={extensions}
           className="rounded-lg border border-gray-200 bg-white shadow-sm"
           onCreate={({ editor }) => {
+            viewRef.current = editor.view as EditorView
             // 初期値をマークダウンとしてセット
             const content = valueRef.current
             if (content) {
@@ -351,7 +418,35 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
           }}
           editorProps={{
             handleDOMEvents: {
-              keydown: (_view, event) => handleCommandNavigation(event),
+              keydown: (_view, event) => {
+                // 日本語変換の確定Enterで、メニューの項目が選ばれないようにする
+                if (event.isComposing) {
+                  event.stopPropagation()
+                  return false
+                }
+                return handleCommandNavigation(event)
+              },
+            },
+            handlePaste: (view, event) => {
+              const files = imageFiles(event.clipboardData)
+              // 表計算ソフトなどは文字と一緒に画像も渡してくるため、文字を優先する
+              if (!files.length || event.clipboardData.getData('text/plain')) {
+                return false
+              }
+              event.preventDefault()
+              uploadImages(view, files, view.state.selection.to)
+              return true
+            },
+            handleDrop: (view, event, _slice, moved) => {
+              const files = moved ? [] : imageFiles(event.dataTransfer)
+              if (!files.length) return false
+              event.preventDefault()
+              const dropped = view.posAtCoords({
+                left: event.clientX,
+                top: event.clientY,
+              })
+              uploadImages(view, files, dropped?.pos ?? view.state.selection.to)
+              return true
             },
             attributes: {
               class: 'prose prose-sm max-w-none focus:outline-none',
@@ -363,22 +458,25 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
             <EditorCommandEmpty className="px-2 py-1 text-sm text-gray-500">
               コマンドが見つかりません
             </EditorCommandEmpty>
-            {suggestionItems.map((item) => (
-              <EditorCommandItem
-                value={item.title}
-                onCommand={(val) => item.command?.(val)}
-                key={item.title}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-gray-100 aria-selected:bg-gray-100"
-              >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-gray-200 bg-white">
-                  {item.icon}
-                </div>
-                <div className="flex-1">
-                  <p className="font-medium">{item.title}</p>
-                  <p className="text-xs text-gray-500">{item.description}</p>
-                </div>
-              </EditorCommandItem>
-            ))}
+            {/* 絞り込み時の並べ替えにListが必要（無いと例外で画面が落ちる） */}
+            <EditorCommandList>
+              {suggestionItems.map((item) => (
+                <EditorCommandItem
+                  value={[item.title, ...(item.searchTerms ?? [])].join(' ')}
+                  onCommand={(val) => item.command?.(val)}
+                  key={item.title}
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-gray-100 aria-selected:bg-gray-100"
+                >
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-gray-200 bg-white">
+                    {item.icon}
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium">{item.title}</p>
+                    <p className="text-xs text-gray-500">{item.description}</p>
+                  </div>
+                </EditorCommandItem>
+              ))}
+            </EditorCommandList>
           </EditorCommand>
 
           {/* テキスト選択時のバブルメニュー */}
@@ -450,6 +548,15 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 const typedEditor = editor as any
                 const { from, to } = typedEditor.state.selection
+                let hasImage = false
+                typedEditor.state.doc.nodesBetween(from, to, (node) => {
+                  if (node.type.name === 'image') hasImage = true
+                })
+                if (hasImage) {
+                  // マスクは文字だけを残すので、そのまま実行すると画像が消える
+                  setImageError('画像を含む範囲はマスクできません。')
+                  return
+                }
                 const selectedText = typedEditor.state.doc.textBetween(from, to)
                 if (selectedText) {
                   typedEditor
@@ -471,6 +578,38 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
           </EditorBubble>
         </EditorContent>
       </EditorRoot>
+      <div className="mt-1 flex items-center gap-2 text-xs">
+        <button
+          type="button"
+          className="flex items-center gap-1 rounded px-2 py-1 text-gray-600 hover:bg-gray-100"
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <ImagePlus className="h-4 w-4" />
+          画像を追加
+        </button>
+        {imageError && (
+          <span role="alert" className="text-red-600">
+            {imageError}
+          </span>
+        )}
+      </div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={MEMO_IMAGE_TYPES.join(',')}
+        multiple
+        className="hidden"
+        aria-label="感想に差し込む画像"
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? [])
+          // 同じ画像を続けて選べるようにリセットする
+          e.target.value = ''
+          const view = viewRef.current
+          if (view && files.length) {
+            uploadImages(view, files, view.state.selection.to)
+          }
+        }}
+      />
     </div>
   )
 }
