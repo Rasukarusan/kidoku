@@ -3,7 +3,12 @@ import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import type { EditorState, Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { EditorView } from '@tiptap/pm/view'
-import { serializeImageAsBlock } from '@/utils/markdown'
+import {
+  formatImageSrc,
+  parseImageSrc,
+  serializeImageAsBlock,
+} from '@/utils/markdown'
+import { createImageNodeView } from './memo-image-view'
 
 type PlaceholderMeta = { add?: { id: object; pos: number }; remove?: object }
 
@@ -45,6 +50,28 @@ export const MemoImage = TiptapImage.extend({
     return {
       markdown: { serialize: serializeImageAsBlock, parse: {} },
     }
+  },
+  addAttributes() {
+    const parseSrc = (element: HTMLElement) =>
+      parseImageSrc(element.getAttribute('src') ?? '')
+    return {
+      ...this.parent?.(),
+      src: {
+        default: null,
+        parseHTML: (element: HTMLElement) => parseSrc(element).src,
+        // エディタ内のコピー&ペーストでも幅が残るよう、保存時と同じ形で出力する
+        renderHTML: ({ src, width }) => ({ src: formatImageSrc(src, width) }),
+      },
+      width: {
+        default: null,
+        parseHTML: (element: HTMLElement) => parseSrc(element).width,
+        rendered: false,
+      },
+    }
+  },
+  addNodeView() {
+    return ({ node, editor, getPos }) =>
+      createImageNodeView(node, editor.view, getPos)
   },
   addProseMirrorPlugins() {
     return [placeholderPlugin()]

@@ -1,6 +1,6 @@
 import ReactMarkdown from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
-import { expandBlankLines } from '@/utils/markdown'
+import { expandBlankLines, parseImageSrc } from '@/utils/markdown'
 
 interface MemoProps {
   memo: string | null | undefined
@@ -108,9 +108,17 @@ export const Memo: React.FC<MemoProps> = ({ memo }) => {
               {children}
             </a>
           ),
-          img: ({ src, alt }) => (
-            <img src={src} alt={alt ?? ''} loading="lazy" />
-          ),
+          img: ({ src, alt }) => {
+            const image = parseImageSrc(src ?? '')
+            return (
+              <img
+                src={image.src}
+                alt={alt ?? ''}
+                loading="lazy"
+                style={image.width ? { width: `${image.width}%` } : undefined}
+              />
+            )
+          },
         }}
       >
         {expandBlankLines(memo)}

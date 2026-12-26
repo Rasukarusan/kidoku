@@ -37,6 +37,32 @@ export const expandBlankLines = (markdown: string): string => {
 export const stripMarkdownImages = (markdown: string): string =>
   markdown.replace(/!\[[^\]]*\]\((?:\\.|[^)\\])*\)\s*/g, '')
 
+const IMAGE_WIDTH_PATTERN = /#w=(\d{1,3})$/
+export const MIN_IMAGE_WIDTH = 10
+
+/**
+ * 画像URLの末尾の `#w=50` を表示幅（本文の幅に対する%）として読み取る。
+ *
+ * Markdownには画像の幅を書く記法がないため、URLのフラグメントに持たせる。
+ * フラグメントはサーバーに送られないので、他のアプリで開いても画像は表示される。
+ */
+export const parseImageSrc = (
+  value: string
+): { src: string; width: number | null } => {
+  const match = IMAGE_WIDTH_PATTERN.exec(value)
+  if (!match) return { src: value, width: null }
+  return {
+    src: value.slice(0, match.index),
+    width: clampImageWidth(Number(match[1])),
+  }
+}
+
+export const formatImageSrc = (src: string, width: number | null): string =>
+  width ? `${src}#w=${width}` : src
+
+export const clampImageWidth = (width: number): number =>
+  Math.min(100, Math.max(MIN_IMAGE_WIDTH, Math.round(width)))
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
@@ -70,7 +96,10 @@ export const serializeParagraphPreservingBlank = (
  */
 export const serializeImageAsBlock = (state: any, node: any): void => {
   const alt = state.esc(node.attrs.alt || '')
-  const src = node.attrs.src.replace(/[()]/g, '\\$&')
+  const src = formatImageSrc(node.attrs.src, node.attrs.width).replace(
+    /[()]/g,
+    '\\$&'
+  )
   state.write(`![${alt}](${src})`)
   state.closeBlock(node)
 }

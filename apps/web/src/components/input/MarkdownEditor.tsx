@@ -389,9 +389,73 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
           margin: 0.75rem 0;
           border-radius: 0.5rem;
         }
-        .novel-editor .tiptap img.ProseMirror-selectednode {
+        .novel-editor .memo-image {
+          position: relative;
+          margin: 0.75rem 0;
+        }
+        .novel-editor .memo-image-frame {
+          position: relative;
+          width: fit-content;
+          max-width: 100%;
+        }
+        .novel-editor .tiptap .memo-image-frame img {
+          margin: 0;
+        }
+        .novel-editor .memo-image-frame[style*='width'] img {
+          width: 100%;
+        }
+        .novel-editor .memo-image.is-selected img {
           outline: 2px solid var(--ui-link);
           outline-offset: 2px;
+        }
+        .novel-editor .memo-image-sizes,
+        .novel-editor .memo-image-handle {
+          display: none;
+        }
+        .novel-editor .memo-image.is-selected .memo-image-sizes {
+          display: flex;
+          position: absolute;
+          z-index: 10;
+          left: 0;
+          bottom: calc(100% + 6px);
+          border: 1px solid var(--ui-divider);
+          border-radius: 0.5rem;
+          background: var(--ui-surface);
+          box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+          white-space: nowrap;
+        }
+        .novel-editor .memo-image-sizes button {
+          min-width: 44px;
+          min-height: 40px;
+          padding: 0 0.5rem;
+          color: var(--ui-text);
+          font-size: 0.8125rem;
+        }
+        .novel-editor .memo-image-sizes button[aria-pressed='true'] {
+          color: var(--ui-link);
+          font-weight: 700;
+        }
+        /* 指でもつかめるよう、見た目より広い範囲で反応させる */
+        .novel-editor .memo-image.is-selected .memo-image-handle {
+          display: flex;
+          position: absolute;
+          right: -16px;
+          bottom: -16px;
+          width: 44px;
+          height: 44px;
+          align-items: center;
+          justify-content: center;
+          cursor: nwse-resize;
+          touch-action: none;
+        }
+        .novel-editor .memo-image-handle::before {
+          content: '';
+          width: 16px;
+          height: 16px;
+          border: 2px solid #fff;
+          border-radius: 9999px;
+          background: var(--ui-link);
+          box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
         }
         .novel-editor .memo-image-uploading {
           color: var(--ui-muted);
