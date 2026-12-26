@@ -21,7 +21,9 @@ describe('Googleログイン制限', () => {
     expect(canSignIn('google', unverified, email, allowed)).toBe(false)
     expect(canSignIn('google', { email }, email, allowed)).toBe(false)
     expect(canSignIn('backdoor', profile, email, allowed)).toBe(false)
-    expect(canSignIn('google', profile, 'another@example.com', allowed)).toBe(false)
+    expect(canSignIn('google', profile, 'another@example.com', allowed)).toBe(
+      false
+    )
     expect(canSignIn('google', profile, email, 'other@example.com')).toBe(false)
   })
 })
