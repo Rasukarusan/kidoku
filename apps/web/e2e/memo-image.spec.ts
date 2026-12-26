@@ -2,7 +2,7 @@ import { test, expect } from './fixtures'
 
 const IMAGE_URL = '/no-image.png'
 
-test('感想の文中に画像を差し込み、保存後も同じ位置に表示される', async ({
+test('感想の文中に画像を差し込み、保存後も同じ位置とサイズで表示される', async ({
   authedPage: page,
 }) => {
   // 外部ストレージに依存しないよう、アップロードAPIだけ差し替える
@@ -46,10 +46,13 @@ test('感想の文中に画像を差し込み、保存後も同じ位置に表�
       buffer: Buffer.from('image'),
     })
     await expect(editor.locator('img')).toHaveCount(1)
+    await editor.locator('img').click()
+    await page.getByRole('button', { name: '中', exact: true }).click()
     await page.getByRole('button', { name: '保存する' }).click()
 
     const memo = page.locator('.memo-content')
     await expect(memo.locator('img')).toHaveAttribute('src', IMAGE_URL)
+    await expect(memo.locator('img')).toHaveAttribute('style', /width:\s*50%/)
     const order = await memo
       .locator('p')
       .evaluateAll((elements) =>

@@ -1,4 +1,7 @@
 import {
+  formatImageSrc,
+  parseImageSrc,
+  serializeImageAsBlock,
   expandBlankLines,
   serializeParagraphPreservingBlank,
   stripMarkdownImages,
@@ -75,5 +78,38 @@ describe('stripMarkdownImages()', () => {
     expect(
       stripMarkdownImages('![図](https://example.com/a\\(1\\).png)後')
     ).toBe('後')
+  })
+})
+
+describe('画像の表示幅', () => {
+  const url = 'https://example.com/a.webp'
+
+  it('保存した幅をそのまま読み戻せること', () => {
+    expect(parseImageSrc(formatImageSrc(url, 50))).toEqual({
+      src: url,
+      width: 50,
+    })
+  })
+
+  it('幅の指定がないURLや別のフラグメントは変えないこと', () => {
+    expect(formatImageSrc(url, null)).toBe(url)
+    expect(parseImageSrc(`${url}#top`)).toEqual({
+      src: `${url}#top`,
+      width: null,
+    })
+  })
+
+  it('手書きされた範囲外の幅を10〜100%に収めること', () => {
+    expect(parseImageSrc(`${url}#w=999`).width).toBe(100)
+    expect(parseImageSrc(`${url}#w=0`).width).toBe(10)
+  })
+
+  it('幅つきの画像をMarkdownに書き出すこと', () => {
+    const write = jest.fn()
+    serializeImageAsBlock(
+      { esc: (text: string) => text, write, closeBlock: jest.fn() },
+      { attrs: { src: url, alt: null, width: 50 } }
+    )
+    expect(write).toHaveBeenCalledWith(`![](${url}#w=50)`)
   })
 })
