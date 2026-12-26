@@ -404,6 +404,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         .novel-editor .memo-image-frame[style*='width'] img {
           width: 100%;
         }
+        .novel-editor .memo-image.is-open img,
         .novel-editor .memo-image.is-selected img {
           outline: 2px solid var(--ui-link);
           outline-offset: 2px;
@@ -412,17 +413,39 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         .novel-editor .memo-image-handle {
           display: none;
         }
-        .novel-editor .memo-image.is-selected .memo-image-sizes {
-          display: flex;
+        .novel-editor .memo-image-bar {
           position: absolute;
           z-index: 10;
-          left: 0;
-          bottom: calc(100% + 6px);
-          border: 1px solid var(--ui-divider);
+          top: 8px;
+          left: 8px;
+        }
+        .novel-editor .memo-image-open,
+        .novel-editor .memo-image-sizes {
           border-radius: 0.5rem;
-          background: var(--ui-surface);
-          box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+          box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
           white-space: nowrap;
+        }
+        .novel-editor .memo-image-open {
+          position: absolute;
+          top: 8px;
+          left: 8px;
+          min-height: 36px;
+          padding: 0 0.75rem;
+          background: rgb(0 0 0 / 0.65);
+          color: #fff;
+          font-size: 0.8125rem;
+        }
+        .novel-editor .memo-image-frame.is-small .memo-image-open {
+          top: 0;
+          left: calc(100% + 8px);
+        }
+        .novel-editor .memo-image.is-open .memo-image-open {
+          display: none;
+        }
+        .novel-editor .memo-image.is-open .memo-image-sizes {
+          display: flex;
+          border: 1px solid var(--ui-divider);
+          background: var(--ui-surface);
         }
         .novel-editor .memo-image-sizes button {
           min-width: 44px;
@@ -436,7 +459,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
           font-weight: 700;
         }
         /* 指でもつかめるよう、見た目より広い範囲で反応させる */
-        .novel-editor .memo-image.is-selected .memo-image-handle {
+        .novel-editor .memo-image.is-open .memo-image-handle {
           display: flex;
           position: absolute;
           right: -16px;
