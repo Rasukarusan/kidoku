@@ -1,9 +1,9 @@
 import NextAuth from 'next-auth'
 import GoogleProvider from 'next-auth/providers/google'
-import CredentialsProvider from 'next-auth/providers/credentials'
 import { PrismaAdapter } from '@next-auth/prisma-adapter'
 import type { NextAuthOptions } from 'next-auth'
 import type { Adapter } from 'next-auth/adapters'
+import { isAllowedEmail, canSignIn } from '@/libs/auth/googleAccess'
 import { initUser } from '@/libs/auth/init'
 import { randomStr } from '@/utils/string'
 
@@ -15,12 +15,24 @@ const prisma = isEdge
   ? require('@/libs/prisma/edge').default
   : require('@/libs/prisma').default
 
-// 裏口ログインが有効かどうか
-const isBackdoorEnabled =
-  process.env.NEXT_PUBLIC_ENABLE_BACKDOOR_LOGIN === 'true'
+const restricted = process.env.NEXT_PUBLIC_ENABLE_BACKDOOR_LOGIN === 'true'
+const adapter = PrismaAdapter(prisma) as Adapter
 
 export const authOptions: NextAuthOptions = {
-  adapter: PrismaAdapter(prisma) as Adapter,
+  adapter: {
+    ...adapter,
+    async getSessionAndUser(sessionToken) {
+      const result = await adapter.getSessionAndUser(sessionToken)
+      // 設定変更後は許可対象から外れたセッションも拒否する
+      if (
+        restricted &&
+        !isAllowedEmail(result?.user.email, process.env.BACKDOOR_USER_EMAIL)
+      ) {
+        return null
+      }
+      return result
+    },
+  },
   providers: [
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID,
@@ -44,71 +56,22 @@ export const authOptions: NextAuthOptions = {
         }
       },
     }),
-    // 裏口ログイン（プレビュー環境での検証用）
-    ...(isBackdoorEnabled
-      ? [
-          CredentialsProvider({
-            id: 'backdoor',
-            name: 'Backdoor Login',
-            credentials: {
-              email: { label: 'Email', type: 'email' },
-            },
-            async authorize(credentials) {
-              const backdoorEmail = process.env.BACKDOOR_USER_EMAIL
-              if (!backdoorEmail || !credentials?.email) {
-                return null
-              }
-
-              // 入力されたメールアドレスが環境変数と一致するかチェック
-              if (credentials.email !== backdoorEmail) {
-                return null
-              }
-
-              // メールアドレスでユーザーを検索
-              const user = await prisma.user.findUnique({
-                where: { email: backdoorEmail },
-              })
-
-              if (!user) {
-                return null
-              }
-
-              return {
-                id: user.id,
-                email: user.email,
-                name: user.name,
-                image: user.image,
-                admin: user.admin,
-              }
-            },
-          }),
-        ]
-      : []),
   ],
   callbacks: {
-    async session({ session, user, token }) {
-      // CredentialsProvider使用時はtokenからデータを取得
-      if (token) {
-        session.user.id = token.sub as string
-        session.user.admin = (token.admin as boolean) || false
-      } else if (user) {
-        // GoogleProvider使用時はuserからデータを取得
-        session.user.id = user.id
-        session.user.admin = user.admin
-      }
+    async signIn({ account, profile, user }) {
+      if (!restricted) return true
+      return canSignIn(
+        account?.provider,
+        profile,
+        user.email,
+        process.env.BACKDOOR_USER_EMAIL
+      )
+    },
+    async session({ session, user }) {
+      session.user.id = user.id
+      session.user.admin = user.admin
       return session
     },
-    async jwt({ token, user }) {
-      // 初回サインイン時にuserデータをtokenに保存
-      if (user) {
-        token.admin = user.admin
-      }
-      return token
-    },
-  },
-  // CredentialsProviderを使う場合はJWT戦略が必要
-  session: {
-    strategy: isBackdoorEnabled ? 'jwt' : 'database',
   },
   events: {
     createUser: async (user) => {

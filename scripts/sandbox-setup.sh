@@ -142,7 +142,7 @@ fi
 sed -i "s|^DATABASE_URL=.*|DATABASE_URL=$DB_URL|" "$PROJECT_ROOT/apps/web/.env"
 sed -i 's|^NEXT_PUBLIC_ENABLE_BACKDOOR_LOGIN=.*|NEXT_PUBLIC_ENABLE_BACKDOOR_LOGIN=true|' "$PROJECT_ROOT/apps/web/.env"
 sed -i 's|^BACKDOOR_USER_EMAIL=.*|BACKDOOR_USER_EMAIL=test@example.com|' "$PROJECT_ROOT/apps/web/.env"
-# ENABLE_BACKDOOR_LOGIN がなければ追加
+# 設定行がなければ追加
 grep -q '^NEXT_PUBLIC_ENABLE_BACKDOOR_LOGIN=' "$PROJECT_ROOT/apps/web/.env" || \
   echo 'NEXT_PUBLIC_ENABLE_BACKDOOR_LOGIN=true' >> "$PROJECT_ROOT/apps/web/.env"
 grep -q '^BACKDOOR_USER_EMAIL=' "$PROJECT_ROOT/apps/web/.env" || \

@@ -99,7 +99,7 @@ Claude Code on the Web には2つのセットアップ手段がある（[公式�
 3. Docker デーモン起動（起動済みならスキップ）
 4. MariaDB コンテナ起動（既存なら再利用）
 5. MeiliSearch コンテナ起動（既存なら再利用）
-6. `.env` ファイル生成（裏口ログイン有効化込み）
+6. `.env` ファイル生成（テスト用のログイン制限設定込み）
 7. Prisma db push + クライアント生成
 8. シードデータ投入（未投入時のみ）
 9. 開発サーバー起動
@@ -184,7 +184,7 @@ Claude Code on the Web には2つのセットアップ手段がある（[公式�
 |---|---|
 | `apps/api/test/helpers/app.helper.ts` | NestJSテストアプリ作成（全リポジトリモック済み） |
 | `apps/api/test/helpers/auth.helper.ts` | HMAC-SHA256署名生成 |
-| `apps/web/e2e/fixtures.ts` | 裏口ログイン付きページコンテキスト |
+| `apps/web/e2e/fixtures.ts` | テスト用セッション付きページコンテキスト |
 
 ### 外部依存のモック状況
 

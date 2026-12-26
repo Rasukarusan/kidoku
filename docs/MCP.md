@@ -80,5 +80,5 @@ pnpm --filter api exec prisma generate
 両アプリの Prisma スキーマに同じ定義を追加しています。
 追加スキーマの SQL は `docs/sql/mcp.sql` にあります。
 
-ローカルの裏口ログインを有効にしている場合、その NextAuth セッションでも認可を検証できます。
+Googleログイン後の NextAuth セッションでも認可を検証できます。
 本番では既存の運用どおり `NEXT_PUBLIC_ENABLE_BACKDOOR_LOGIN=false` にします。

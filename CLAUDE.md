@@ -32,16 +32,13 @@ Kidoku（きどく）は、読書記録・分析アプリケーションです�
 
 ### 認証フロー
 
-1. **フロントエンド**: NextAuth.js（Google OAuth + 裏口ログイン）でセッション管理
+1. **フロントエンド**: NextAuth.js（Google OAuth）でセッション管理
 2. **プロキシ層**: `/api/graphql`でセッション情報をHMAC-SHA256署名付きヘッダーに変換
 3. **バックエンド**: NestJSでヘッダー署名を検証し、ユーザー情報を復元
 
-#### 裏口ログイン（プレビュー環境用）
+#### プレビュー環境のログイン制限
 
-- **用途**: Vercelプレビュー環境での検証用
-- **有効化**: 環境変数`ENABLE_BACKDOOR_LOGIN=true`で有効化
-- **認証方式**: CredentialsProvider（JWT戦略）
-- **本番環境**: 必ず無効化すること（`ENABLE_BACKDOOR_LOGIN=false`）
+`NEXT_PUBLIC_ENABLE_BACKDOOR_LOGIN=true` の場合、`BACKDOOR_USER_EMAIL` にカンマ区切りで指定したGoogle確認済みアドレスのみ許可する。空欄は全員拒否。通常環境は false。
 
 ### データベースアクセス
 
@@ -233,7 +230,7 @@ pnpm validate                       # lint + 型チェック + テストを一�
 ### UI確認（サンドボックス環境）
 
 ```bash
-# 指定パスのスクリーンショットを撮影（裏口ログイン付き）
+# 指定パスのスクリーンショットを撮影（テスト用セッション付き）
 bash scripts/ui-check.sh /                              # トップページ
 bash scripts/ui-check.sh /testuser/sheets/本棚           # 認証付きページ
 bash scripts/ui-check.sh / /testuser/sheets/本棚         # 複数ページ一括
@@ -516,8 +513,8 @@ pnpm --filter api prisma generate
 
 - NEXTAUTH_SECRETがフロントエンド・バックエンド間で一致しているか確認
 - タイムスタンプのずれ（30秒以上）でも認証失敗
-- 裏口ログイン使用時：`NEXT_PUBLIC_ENABLE_BACKDOOR_LOGIN=true`、`BACKDOOR_USER_EMAIL`が正しく設定されているか確認
-- 裏口ログイン有効時はJWT戦略に切り替わる（sessionテーブルは使用されない）
+- Googleログイン制限時：`NEXT_PUBLIC_ENABLE_BACKDOOR_LOGIN=true`、`BACKDOOR_USER_EMAIL`が正しく設定されているか確認
+- セッションはDBで管理する
 
 ### Docker関連
 
