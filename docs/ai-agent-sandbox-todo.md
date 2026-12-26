@@ -100,7 +100,7 @@ Claude Code on the Web には2つのセットアップ手段がある（[公式�
 4. MariaDB コンテナ起動（既存なら再利用）
 5. MeiliSearch コンテナ起動（既存なら再利用）
 6. `.env` ファイル生成（裏口ログイン有効化込み）
-7. Prisma db push + クライアント生成
+7. 空DBの初期化（`initialize-collection-database.mjs`）+ クライアント生成
 8. シードデータ投入（未投入時のみ）
 9. 開発サーバー起動
 10. ヘルスチェック実行
@@ -157,7 +157,7 @@ Claude Code on the Web には2つのセットアップ手段がある（[公式�
 - [ ] E2Eテスト実行時にフロントエンド・APIが起動済みか確認し、未起動なら `scripts/dev-server.sh start` を先に呼ぶ仕組み
 - [ ] CI (`.github/workflows/ci.yml`) に E2E テストジョブを追加
   - MariaDB / MeiliSearch を `services` で起動
-  - Prisma db push + seed + サーバー起動 → Playwright 実行
+  - `initialize-collection-database.mjs --apply` + seed + サーバー起動 → Playwright 実行
 
 **優先度**: 中（E2Eテスト自体がまだ少ないため、テストが増えてからでも良い）
 
@@ -236,8 +236,7 @@ Claude Code on the Web には2つのセットアップ手段がある（[公式�
 
 | エラーパターン | 原因 | 対処 |
 |---------------|------|------|
-| `TS2307: Cannot find module '@generated/...'` | GraphQL型が未生成 | `pnpm --filter web codegen` |
-| `TS2305: Module has no exported member` | Prismaクライアントが古い | `pnpm --filter web prisma generate && pnpm --filter api prisma generate` |
+| `TS2305: Module has no exported member` | Prismaクライアントが古い | `pnpm --filter web exec prisma generate && pnpm --filter api exec prisma generate` |
 | `TS2322: Type 'X' is not assignable to type 'Y'` | ドメインモデルやDTOの型不整合 | 変更したモデル/DTOのフィールドと型を確認 |
 | `ESLint: 'xxx' is defined but never used` | 未使用import/変数 | 該当行を削除 |
 | `ESLint: Missing return type on function` | 関数の戻り値型が未定義 | 戻り値の型注釈を追加 |

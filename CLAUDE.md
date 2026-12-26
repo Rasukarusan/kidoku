@@ -5,10 +5,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## コレクションモデル移行後のDB操作
 
 本・映画などの保存先は `collections` / `items` / `item_types` / `collection_items` / `item_logs` です。
-旧Book/Sheetモデルは読み取り用のSQLビューであり、保存は新しい正規モデルを通してください。
-以下の従来ガイドにある `prisma db push` によるスキーマ変更・自動修復は、このモデル移行には使用できません。
-空DBの作成は `pnpm --filter web db:initialize`、既存DBの移行は [docs/COLLECTION_MIGRATION.md](./docs/COLLECTION_MIGRATION.md) に従います。
-`db:push` スクリプトは互換上の名前を残していますが、現在はスキーマの読み取り検証のみ行います。
+旧 `books` / `sheets` テーブルはありません。移行途中の環境に残る `legacy_*` ビューも参照せず、読み書きは正規モデルを通してください。
+
+- `prisma db push` は使用しない。
+- **スキーマを既存DBへ自動反映するコマンドやCIはない。** 変更は下記「Dual Prismaスキーマ同期ガイド」の手順で、SQLを用意して適用する。
+- `db:push` は名前だけが残っており、`db:check` と同じ読み取り検証しか行わない。DBは変更されない。
+- 空DBの作成は `pnpm --filter web db:initialize`、旧Book/Sheetモデルからの移行は [docs/COLLECTION_MIGRATION.md](./docs/COLLECTION_MIGRATION.md) に従う。
+- `db:*` スクリプトは `.env` を読まない。先に `DATABASE_URL` を export する（サンドボックスでは `mysql://dev:pass@localhost:13306/kidoku`）。
 
 ## 重要
 
@@ -135,8 +138,8 @@ apps/api/src/
 8. **モジュール作成**: `apps/api/src/presentation/modules/tag.ts` — imports, providers, provide/useClass
 9. **AppModuleに登録**: `apps/api/src/app.module.ts` の imports に TagModule 追加
 10. **テスト作成**: ドメインモデル・ユースケースのユニットテストを作成
-11. **Prismaクライアント再生成**: `pnpm --filter web prisma generate && pnpm --filter api prisma generate`
-12. **フロントエンド型生成**: `pnpm --filter web codegen`
+11. **DBへの反映とPrismaクライアント再生成**: 下記「Dual Prismaスキーマ同期ガイド」に従う
+12. **フロントエンド**: `apps/web/src` の `gql` クエリと、それを使う箇所の型を手で更新する（型の自動生成はない）
 
 ## Dual Prismaスキーマ同期ガイド
 
@@ -146,10 +149,27 @@ apps/api/src/
 
 1. `apps/web/prisma/schema.prisma` を編集
 2. `apps/api/prisma/schema.prisma` にも同じ変更を反映
-3. `pnpm --filter web db:push` でDBに反映
-4. `pnpm --filter api db:push` でバックエンドも反映
-5. `pnpm --filter web prisma generate` でWebのPrismaクライアント再生成
-6. `pnpm --filter api prisma generate` でAPIのPrismaクライアント再生成
+3. 適用先DBとの差分SQLを出力する（読み取りのみ。DBは変更されない）
+
+   ```bash
+   export DATABASE_URL="mysql://dev:pass@localhost:13306/kidoku"
+   pnpm --filter web exec prisma migrate diff \
+     --from-url "$DATABASE_URL" \
+     --to-schema-datamodel prisma/schema.prisma --script
+   ```
+
+4. 出力を確認し、`docs/sql/<変更名>.sql` に保存する。リネームは削除と新規作成として出力され、そのまま適用するとデータを失う。`DROP` があれば意図した削除か確認し、リネームなら `RENAME` に書き直す
+5. SQLを適用する（パスは `apps/web` からの相対）
+
+   ```bash
+   pnpm --filter web exec prisma db execute \
+     --schema prisma/schema.prisma --file ../../docs/sql/<変更名>.sql
+   ```
+
+6. 手順3をもう一度実行し、`This is an empty migration.` と出ることを確認する。`db:check` は主要テーブルの有無などを見るだけで、列の過不足は検出しない
+7. `pnpm --filter web exec prisma generate` と `pnpm --filter api exec prisma generate` でクライアントを再生成する
+
+プレビューDBと本番DBにも自動では反映されない。同じSQLを、デプロイ前に各DBへ適用する。
 
 ## 禁止事項・よくあるミス
 
@@ -165,7 +185,7 @@ apps/api/src/
 ### スキーマ変更
 
 - ❌ Web側のPrismaスキーマだけ変更してAPI側を忘れる（またはその逆）
-- ❌ スキーマ変更後に `db:push` を忘れる
+- ❌ `db:push` やCIでDBに反映されると思い込む（どちらも検証のみ。SQLの適用が必要）
 
 ### NestJS DI
 
@@ -174,7 +194,8 @@ apps/api/src/
 
 ### GraphQL
 
-- ❌ リゾルバー変更後にフロントエンドの codegen を忘れる → `pnpm --filter web codegen` で型を再生成すること
+- ❌ リゾルバー変更後にフロントエンドの `gql` クエリと型の更新を忘れる（自動生成はない）
+- ❌ API起動で更新された `apps/api/src/schema.gql` をコミットし忘れる
 
 ## 開発コマンド
 
@@ -197,12 +218,14 @@ pnpm --filter api build
 ### データベース操作
 
 ```bash
-# スキーマをDBに反映
-pnpm --filter web db:push
-pnpm --filter api db:push
+# 先に接続先を指定（db:* スクリプトは .env を読まない）
+export DATABASE_URL="mysql://dev:pass@localhost:13306/kidoku"
+
+pnpm --filter web db:initialize    # 空DBにテーブルと種類定義を作成（既存DBは拒否）
+pnpm --filter web db:check         # 主要テーブルの有無などを検証（読み取りのみ）
 
 # Prisma Studio起動
-pnpm --filter web db:studio
+pnpm --filter web exec prisma studio
 ```
 
 ### テスト
@@ -269,9 +292,6 @@ bash scripts/auto-fix.sh servers  # API + Web サーバーのみ修復
 ### その他の開発コマンド
 
 ```bash
-# GraphQLコード生成（型定義）
-pnpm --filter web codegen
-
 # バンドルサイズ分析
 pnpm --filter web analyze
 
@@ -304,7 +324,9 @@ pnpm --filter web lighthouse
 
 ### 検索
 
-- `apps/web/src/libs/meilisearch/` - MeiliSearch統合
+- `apps/api/src/infrastructure/search/` - MeiliSearchクライアント
+- `apps/api/src/infrastructure/repositories/search.ts` - 検索・登録処理
+- `apps/api/src/presentation/resolvers/search.ts` - `searchBooks` / `indexAllBooks`
 - `docker/meilisearch/` - 日本語対応MeiliSearch設定
 
 ## 開発時の注意事項
@@ -312,19 +334,18 @@ pnpm --filter web lighthouse
 ### GraphQL開発
 
 1. NestJSでリゾルバー変更後、スキーマが自動生成される
-2. フロントエンドで`pnpm --filter web codegen`実行で型を生成
-3. プロキシ経由（`/api/graphql`）でのみAPIアクセス可能
+2. フロントエンドの `gql` クエリと型を手で更新する
+3. アプリからのAPIアクセスはプロキシ経由（`/api/graphql`）で行う
 
 ### データベーススキーマ変更
 
-1. `apps/web/prisma/schema.prisma` と `apps/api/prisma/schema.prisma` の両方を編集
-2. `pnpm --filter web db:push` でDBに反映
-3. `pnpm --filter web build` / `pnpm --filter api build` でPrismaクライアントが自動生成される
+「Dual Prismaスキーマ同期ガイド」の変更手順に従う。`pnpm --filter web build` / `pnpm --filter api build` で更新されるのはPrismaクライアントだけで、DBは変わらない。
 
 ### MeiliSearch
 
 - 日本語プロトタイプビルド使用のため、通常版との互換性なし
-- インデックスリセット時は`docker compose restart meilisearch`
+- 画面からの本の追加・更新・削除は自動で反映される（CSV取り込みは対象外）。既存の本をまとめて登録する手順は [README.md](./README.md) の「検索のセットアップ」を参照
+- インデックスを空から作り直すときは `node scripts/seed-meilisearch.js`（`DATABASE_URL` の export が必要。完了まで検索結果は欠ける）。`docker compose restart meilisearch` ではリセットされない
 
 ### デプロイ（GitHub Actions）
 
@@ -341,7 +362,7 @@ pnpm --filter web lighthouse
 
 - プレビュー用APIは全PR共通の単一サービス `kidoku-api-preview` にデプロイされ、最新のデプロイで上書きされる
 - プレビュー用の Secrets（`DATABASE_URL`, `NEXTAUTH_SECRET`, `FRONTEND_URL` 等）は GitHub の `Preview` Environment に登録する
-- DBへのスキーマ反映は `db-push.yml` が自動実行する: Prismaスキーマ変更を含む main/master へのpushで本番DB（`Production`）へ、PR（main/master 宛て）でプレビューDB（`Preview`）へ `prisma db push` が走る。`workflow_dispatch` での手動実行（環境選択・`--accept-data-loss` 指定）も引き続き可能
+- `db-push.yml` はDBを検証するだけで、スキーマは反映しない: Prismaスキーマ変更を含む main/master へのpushで本番DB（`Production`）、PR（main/master 宛て）でプレビューDB（`Preview`）に対し、両スキーマの一致と主要テーブルの有無を確認する。`workflow_dispatch` では検証（`verify`）のほか、旧Book/Sheetモデルからの移行（`migrate-preview` / `migrate-production`）を実行できる。移行の手順は [docs/COLLECTION_MIGRATION.md](./docs/COLLECTION_MIGRATION.md) を参照
 - フォークからのPRはSecretsにアクセスできないため、プレビューデプロイは同一リポジトリ内のブランチPRでのみ動作する
 
 ## サンドボックス環境での開発
@@ -380,14 +401,14 @@ bash scripts/health-check.sh
 
 #### 実装時の必須チェック
 
-| 変更内容                         | 必要なアクション                                                                                                                                                                |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Prismaスキーマ変更               | `apps/web/prisma/schema.prisma` と `apps/api/prisma/schema.prisma` の**両方**を更新                                                                                             |
-| Prismaスキーマ変更               | `pnpm --filter web db:push && pnpm --filter api db:push` でDBに反映                                                                                                             |
-| Prismaスキーマ変更               | `PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 pnpm --filter web prisma generate && PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 pnpm --filter api prisma generate` でクライアント再生成 |
-| GraphQLリゾルバー変更            | API側の変更が完了してからStep 4でサーバー再起動後に `pnpm --filter web codegen` で型を再生成                                                                                    |
-| 新しいNestJSモジュール追加       | `app.module.ts` の imports に登録                                                                                                                                               |
-| ドメインモデル・ユースケース追加 | ユニットテスト(`*.spec.ts`)を作成                                                                                                                                               |
+| 変更内容                         | 必要なアクション                                                                                                                                                                          |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prismaスキーマ変更               | `apps/web/prisma/schema.prisma` と `apps/api/prisma/schema.prisma` の**両方**を更新                                                                                                       |
+| Prismaスキーマ変更               | 「Dual Prismaスキーマ同期ガイド」に従い、差分SQLを作成してDBに適用（`db:push` では反映されない）                                                                                          |
+| Prismaスキーマ変更               | `PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 pnpm --filter web exec prisma generate && PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 pnpm --filter api exec prisma generate` でクライアント再生成 |
+| GraphQLリゾルバー変更            | Step 4でサーバーを再起動して `apps/api/src/schema.gql` を更新し、フロントエンドの `gql` クエリと型を手で合わせる                                                                          |
+| 新しいNestJSモジュール追加       | `app.module.ts` の imports に登録                                                                                                                                                         |
+| ドメインモデル・ユースケース追加 | ユニットテスト(`*.spec.ts`)を作成                                                                                                                                                         |
 
 ### Step 3: 静的検証
 
@@ -402,7 +423,7 @@ pnpm validate
 - **成功** → Step 4 へ
 - **失敗** → エラーを修正して再実行。よくある失敗:
   - lint エラー → `pnpm lint:fix` で自動修正を試す
-  - 型エラー → codegen / prisma generate の漏れを確認
+  - 型エラー → prisma generate の漏れを確認
   - テスト失敗 → 既存テストを壊していないか確認
 
 ### Step 4: サーバー再起動
@@ -421,11 +442,7 @@ bash scripts/dev-server.sh status
 
 #### GraphQLリゾルバーを変更した場合
 
-サーバー再起動でスキーマが自動生成されるため、**再起動後に**フロントエンド型を再生成する:
-
-```bash
-pnpm --filter web codegen
-```
+サーバー再起動で `apps/api/src/schema.gql` が自動更新される。差分を確認してコミットに含め、フロントエンドの `gql` クエリと型を手で合わせる。
 
 ### Step 5: 動作確認
 
@@ -487,28 +504,25 @@ git commit -m "feat: 機能の説明"
 
 個別に対処する場合:
 
-| 症状                                  | 原因                 | 回復コマンド                                                                                                                                               |
-| ------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ECONNREFUSED :3000`                  | Webサーバー停止      | `bash scripts/auto-fix.sh web`                                                                                                                             |
-| `ECONNREFUSED :4000`                  | APIサーバー停止      | `bash scripts/auto-fix.sh api`                                                                                                                             |
-| `Can't reach database server`         | MySQLコンテナ停止    | `bash scripts/auto-fix.sh db`                                                                                                                              |
-| `Table 'kidoku.xxx' doesn't exist`    | db:push 漏れ         | `pnpm --filter web db:push && pnpm --filter api db:push`                                                                                                   |
-| `Unknown type "XxxInput"`             | codegen 漏れ         | `pnpm --filter web codegen`                                                                                                                                |
-| `Cannot find module '@prisma/client'` | prisma generate 漏れ | `PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 pnpm --filter web prisma generate && PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 pnpm --filter api prisma generate` |
-| dev-server起動しない                  | ポート競合           | `bash scripts/dev-server.sh stop && bash scripts/dev-server.sh start`                                                                                      |
-| Prismaスキーマ不一致                  | 片方だけ編集した     | `diff apps/web/prisma/schema.prisma apps/api/prisma/schema.prisma` で差分確認し両方を同期                                                                  |
+| 症状                                  | 原因                      | 回復コマンド                                                                                                                                                         |
+| ------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ECONNREFUSED :3000`                  | Webサーバー停止           | `bash scripts/auto-fix.sh web`                                                                                                                                       |
+| `ECONNREFUSED :4000`                  | APIサーバー停止           | `bash scripts/auto-fix.sh api`                                                                                                                                       |
+| `Can't reach database server`         | MySQLコンテナ停止         | `bash scripts/auto-fix.sh db`                                                                                                                                        |
+| `Table 'kidoku.xxx' doesn't exist`    | スキーマ未反映            | 空DBなら `pnpm --filter web db:initialize`、既存DBなら差分SQLを適用（「Dual Prismaスキーマ同期ガイド」）                                                             |
+| `Unknown type "XxxInput"`             | APIが古いスキーマで起動中 | `bash scripts/dev-server.sh restart`                                                                                                                                 |
+| `Cannot find module '@prisma/client'` | prisma generate 漏れ      | `PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 pnpm --filter web exec prisma generate && PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 pnpm --filter api exec prisma generate` |
+| dev-server起動しない                  | ポート競合                | `bash scripts/dev-server.sh stop && bash scripts/dev-server.sh start`                                                                                                |
+| Prismaスキーマ不一致                  | 片方だけ編集した          | `diff apps/web/prisma/schema.prisma apps/api/prisma/schema.prisma` で差分確認し両方を同期                                                                            |
 
 ## トラブルシューティング
 
 ### 型エラー
 
 ```bash
-# GraphQL型の再生成
-pnpm --filter web codegen
-
 # Prismaクライアント再生成
-pnpm --filter web prisma generate
-pnpm --filter api prisma generate
+pnpm --filter web exec prisma generate
+pnpm --filter api exec prisma generate
 # サンドボックス環境では PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 を付与
 ```
 

@@ -67,16 +67,22 @@ kidoku/
 # 依存関係のインストール
 pnpm install
 
-# 環境変数の設定
+# 環境変数の設定 (ルートの .env は Docker 用)
+cp .env.example .env
 cp apps/web/.env.example apps/web/.env
 cp apps/api/.env.example apps/api/.env
 
+# クローン直後の初回だけ: .gitkeep が残っていると MeiliSearch が起動に失敗する
+rm -f docker/meilisearch/data/meilisearch/.gitkeep
+
 # Docker サービス起動 (MySQL, MeiliSearch)
-docker-compose up -d
+docker compose up -d
 
 # データベースのセットアップ
 pnpm --filter web exec prisma generate
 pnpm --filter api exec prisma generate
+# db:* スクリプトは .env を読まないため、接続先を指定する
+export DATABASE_URL="mysql://dev:pass@localhost:13306/kidoku"
 # 新しい空DBだけを初期化（既存DBは変更しません）
 pnpm --filter web db:initialize
 pnpm --filter web db:check
@@ -84,6 +90,8 @@ pnpm --filter web db:check
 # 全ての開発サーバーを起動
 pnpm dev
 ```
+
+`apps/web/.env` の `DATABASE_URL` も、上と同じ `mysql://dev:pass@localhost:13306/kidoku` に書き換えてください。`.env.example` の初期値は Docker の MySQL と異なります。
 
 既存の本のDBから切り替える場合は、先に [コレクション移行手順](./docs/COLLECTION_MIGRATION.md) を確認してください。`prisma db push` での切り替えは行わないでください。
 
@@ -97,12 +105,25 @@ pnpm dev
 
 ### 検索のセットアップ (MeiliSearch)
 
-```bash
-docker-compose up --build
+画面からの本の追加・更新・削除は自動で検索に反映されます。CSV取り込みは反映されません。DBにある本をまとめて登録するときは、MeiliSearch と API を起動した状態で次を実行してください。
 
-# MeiliSearch にドキュメントを登録
-curl -XPOST -H "Authorization: Bearer ${ADMIN_AUTH_TOKEN}" \
-  http://localhost:3000/api/batch/meilisearch
+```bash
+# apps/api/.env の ADMIN_API_KEY と同じ値
+export ADMIN_API_KEY=your-secure-admin-api-key
+
+curl http://localhost:4000/graphql \
+  -H "Content-Type: application/json" \
+  -H "x-admin-api-key: ${ADMIN_API_KEY}" \
+  -d '{"query":"mutation { indexAllBooks { count } }"}'
+# → {"data":{"indexAllBooks":{"count":登録件数}}}
+```
+
+この処理は追加と上書きだけを行います。DBから消えた本を検索からも除くには、インデックスを作り直します。完了するまで検索結果は欠けます。
+
+```bash
+export DATABASE_URL="mysql://dev:pass@localhost:13306/kidoku"
+export MEILI_MASTER_KEY=YourMasterKey   # ルートの .env と同じ値
+node scripts/seed-meilisearch.js
 ```
 
 ## 開発

@@ -43,7 +43,6 @@ src/
 │   ├── ai/        # AI機能（プロンプト・読書性格タイプ）
 │   ├── apollo/    # GraphQLクライアント
 │   ├── auth/      # NextAuth設定
-│   ├── meilisearch/ # 検索エンジン
 │   ├── prisma/    # ORM
 │   ├── resend/    # メール送信
 │   ├── sharp/     # 画像処理
@@ -74,12 +73,10 @@ pnpm --filter web lint
 pnpm --filter web lint:fix
 
 # データベース
-pnpm --filter web prisma generate  # Prismaクライアント生成
-pnpm --filter web db:push          # スキーマ反映
-pnpm --filter web db:studio        # Prisma Studio起動
-
-# GraphQL
-pnpm --filter web codegen          # 型生成
+pnpm --filter web exec prisma generate  # Prismaクライアント生成
+pnpm --filter web db:initialize         # 空DBの初期化（DATABASE_URL の export が必要）
+pnpm --filter web db:check              # 主要テーブルの検証（DATABASE_URL の export が必要）
+pnpm --filter web exec prisma studio    # Prisma Studio起動
 
 # その他
 pnpm --filter web analyze          # バンドルサイズ分析
@@ -89,23 +86,23 @@ pnpm --filter web email            # メールテンプレート開発
 
 ## 環境変数
 
-`.env.example`をコピーして`.env.local`を作成してください。
+`.env.example`をコピーして`.env`を作成してください。Prisma CLI は`.env.local`を読みません。
 
 ```bash
-cp .env.example .env.local
+cp .env.example .env
 ```
+
+スキーマを既存DBに反映する手順は [CLAUDE.md](../../CLAUDE.md) の「Dual Prismaスキーマ同期ガイド」を参照してください。`db:push` は検証だけを行い、DBを変更しません。
 
 ### 必須
 
 ```env
 NEXT_PUBLIC_HOST=http://localhost:3000
-NEXT_PUBLIC_GRAPHQL_ENDPOINT=http://localhost:4000/graphql
+NESTJS_GRAPHQL_ENDPOINT=http://localhost:4000/graphql
 NEXTAUTH_SECRET=             # openssl rand -base64 32で生成
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
-DATABASE_URL=mysql://root:password@localhost:3306/kidoku
-MEILI_HOST=http://localhost:7700
-MEILI_MASTER_KEY=
+DATABASE_URL=mysql://dev:pass@localhost:13306/kidoku  # docker-compose.yml の MySQL
 ```
 
 ### オプション
@@ -130,13 +127,7 @@ pnpm install
 ### Prisma関連エラー
 
 ```bash
-pnpm --filter web prisma generate
-```
-
-### GraphQL型エラー
-
-```bash
-pnpm --filter web codegen
+pnpm --filter web exec prisma generate
 ```
 
 ### MeiliSearchの起動に失敗した場合
