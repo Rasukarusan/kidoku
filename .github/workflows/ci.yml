@@ -4,9 +4,14 @@ on:
   pull_request:
     branches: [main, master]
 
+# 同じPRに新しいコミットが積まれたら、古いコミットの検査は止める
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -20,7 +25,7 @@ jobs:
       - run: pnpm lint
 
   type-check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -34,7 +39,7 @@ jobs:
       - run: pnpm check-types
 
   test-api:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -47,7 +52,7 @@ jobs:
       - run: pnpm --filter api test
 
   test-web:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -60,7 +65,7 @@ jobs:
       - run: pnpm --filter web test
 
   test-tidb-transactions:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       meilisearch:
         image: getmeili/meilisearch:prototype-japanese-6
@@ -180,14 +185,7 @@ jobs:
           MEILI_MASTER_KEY: YourMasterKey
 
       - name: Wait for API server
-        run: |
-          for i in $(seq 1 30); do
-            curl -sf -X POST http://localhost:4000/graphql \
-              -H 'Content-Type: application/json' \
-              -d '{"query":"{__typename}"}' > /dev/null 2>&1 && exit 0
-            sleep 2
-          done
-          echo "API server failed to start" && exit 1
+        run: node scripts/smoke-check.mjs --api http://localhost:4000 --attempts 30 --interval 2000
 
       - name: Run E2E tests
         run: pnpm --filter web test:e2e
@@ -210,3 +208,23 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report/
           retention-days: 14
+
+  # ブランチ保護で必須にするのはこのジョブだけにする。
+  # スキップやキャンセルも不合格として扱う。ジョブを増やしたら needs にも追加する
+  ci-gate:
+    if: ${{ always() }}
+    needs:
+      - lint
+      - type-check
+      - test-api
+      - test-web
+      - test-tidb-transactions
+      - test-e2e
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null
