@@ -77,8 +77,10 @@ export class SoftwareDesign {
 
   static getLatest(): SoftwareDesign {
     const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth() + 2; // 今月+1が巻数
+    // 最新号は翌月号。12月は翌年1月号になるよう、年の繰り上げをDateに任せる
+    const issue = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const year = issue.getFullYear();
+    const month = issue.getMonth() + 1;
 
     const dummyISBN = `978-4-297-${Date.now()}`;
 
