@@ -37,6 +37,36 @@ describe('SoftwareDesign', () => {
       expect(sd.title).toContain('Software Design');
       expect(sd.isbn).toBeDefined();
     });
+
+    describe('現在日時ごとの号', () => {
+      beforeEach(() => jest.useFakeTimers());
+      afterEach(() => jest.useRealTimers());
+
+      it.each([
+        [new Date(2026, 10, 30), '202612', 'Software Design 2026年12月号'],
+        [new Date(2026, 11, 1), '202701', 'Software Design 2027年1月号'],
+        [new Date(2026, 11, 31), '202701', 'Software Design 2027年1月号'],
+        [new Date(2027, 0, 31), '202702', 'Software Design 2027年2月号'],
+      ])('%s は %s 号になる', (now, yearMonth, title) => {
+        jest.setSystemTime(now);
+
+        const sd = SoftwareDesign.getLatest();
+
+        expect(sd.yearMonth).toBe(yearMonth);
+        expect(sd.title).toBe(title);
+      });
+
+      it('12月は表紙画像と発売日も翌年1月号のものになる', () => {
+        jest.setSystemTime(new Date(2026, 11, 27));
+
+        const sd = SoftwareDesign.getLatest();
+
+        expect(sd.coverImageUrl).toBe(
+          'https://gihyo.jp/assets/images/cover/2027/thumb/TH800_642701.jpg',
+        );
+        expect(sd.publishDate).toBe('2027-01-01');
+      });
+    });
   });
 
   describe('getByYear', () => {
