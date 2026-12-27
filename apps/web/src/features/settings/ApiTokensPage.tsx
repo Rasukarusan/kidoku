@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { NextSeo } from 'next-seo'
 import useSWR from 'swr'
@@ -31,6 +31,9 @@ export const ApiTokensPage: React.FC = () => {
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
   const [copied, setCopied] = useState(false)
+  // 描画中にwindowを参照すると、サーバーの出力と食い違ってエラーになる
+  const [origin, setOrigin] = useState('https://kidoku.net')
+  useEffect(() => setOrigin(window.location.origin), [])
 
   const tokens = data?.tokens ?? []
 
@@ -178,7 +181,7 @@ export const ApiTokensPage: React.FC = () => {
           発行したトークンをAuthorizationヘッダーに指定して読書記録を取得できます。
         </p>
         <pre className="overflow-x-auto rounded bg-slate-900 p-4 font-mono text-xs text-slate-100">
-          {`curl -H "Authorization: Bearer <トークン>" \\\n  "${typeof window !== 'undefined' ? window.location.origin : 'https://kidoku.net'}/api/v1/books?page=1&perPage=100"`}
+          {`curl -H "Authorization: Bearer <トークン>" \\\n  "${origin}/api/v1/books?page=1&perPage=100"`}
         </pre>
         <p className="mt-2 text-xs text-gray-500">
           読了日の新しい順に返されます。page（ページ番号、1始まり）とperPage（1ページあたりの件数、デフォルト100・最大200）でページネーションできます。
