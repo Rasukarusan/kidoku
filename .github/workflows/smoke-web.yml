@@ -7,11 +7,13 @@ on:
 
 jobs:
   smoke:
+    # Vercel は、APIのデプロイが先に作った同名のデプロイに結果を書き込むことがある。
+    # そのため、デプロイの作成者ではなく、完了を通知した相手で見分ける
     if: >-
       ${{ github.event_name == 'workflow_dispatch' ||
       (github.event.deployment_status.state == 'success' &&
       github.event.deployment.environment == 'Production' &&
-      github.event.deployment.creator.login == 'vercel[bot]') }}
+      github.event.deployment_status.creator.login == 'vercel[bot]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -36,10 +38,12 @@ jobs:
             - コミット: ${{ github.sha }}
             - ログ: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
-            復旧したらこのIssueを閉じてください。
+            このIssueが開いている間、自動PR工場はマージを止めます。復旧したら閉じてください。
         run: |
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 200 \
             --json title --jq 'map(select(.title == env.TITLE)) | length')
           if [ "$open" = 0 ]; then
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+            gh label create factory-stop --repo "$GITHUB_REPOSITORY" --force
+            gh issue create --repo "$GITHUB_REPOSITORY" --label factory-stop \
+              --title "$TITLE" --body "$BODY"
           fi

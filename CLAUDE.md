@@ -363,6 +363,8 @@ pnpm --filter web lighthouse
 - 本番APIは、新しい版を非公開で配置し、`scripts/smoke-check.mjs` の確認が通ってから通信を切り替える
 - Webの本番デプロイ後は `smoke-web.yml` が主要画面を確認し、失敗したらIssueを作る
 - CIの合否は `ci-gate` ジョブにまとまる。CIのジョブを増やしたら `ci-gate` の `needs` にも追加する
+- `scripts/strict-baseline.mjs` は、厳しい型チェックのエラーが増えていないかを確認する。減らしたときは `--update` で記録も更新する
+- `factory` ラベルのPRは自動マージの対象。範囲は `factory-policy.yml` が判定する。手順は [docs/PR_FACTORY.md](./docs/PR_FACTORY.md) を参照
 - プレビュー用APIは全PR共通の単一サービス `kidoku-api-preview` にデプロイされ、最新のデプロイで上書きされる
 - プレビュー用の Secrets（`DATABASE_URL`, `NEXTAUTH_SECRET`, `FRONTEND_URL` 等）は GitHub の `Preview` Environment に登録する
 - `db-push.yml` はDBを検証するだけで、スキーマは反映しない: Prismaスキーマ変更を含む main/master へのpushで本番DB（`Production`）、PR（main/master 宛て）でプレビューDB（`Preview`）に対し、両スキーマの一致と主要テーブルの有無を確認する。`workflow_dispatch` では検証（`verify`）のほか、旧Book/Sheetモデルからの移行（`migrate-preview` / `migrate-production`）を実行できる。移行の手順は [docs/COLLECTION_MIGRATION.md](./docs/COLLECTION_MIGRATION.md) を参照
