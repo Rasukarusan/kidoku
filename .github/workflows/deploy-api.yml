@@ -19,6 +19,11 @@ on:
         options:
           - production
 
+# 古いコミットが後から本番を上書きしないよう、1件ずつ順番に実行する
+concurrency:
+  group: deploy-api-production
+  cancel-in-progress: false
+
 env:
   PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   SERVICE_NAME: kidoku-api
@@ -71,9 +76,12 @@ jobs:
           docker build -f docker/Dockerfile.api -t ${{ env.IMAGE }}:latest .
           docker push ${{ env.IMAGE }}:latest
 
-      - name: Deploy to Cloud Run
+      # 新しい版は利用者に公開せずに配置し、確認が通ってから切り替える
+      - name: Deploy candidate to Cloud Run
         run: |
           gcloud run deploy ${{ env.SERVICE_NAME }} \
+            --no-traffic \
+            --tag candidate \
             --image ${{ env.IMAGE }}:latest \
             --region ${{ env.REGION }} \
             --platform managed \
@@ -94,6 +102,15 @@ jobs:
             --set-env-vars "ADMIN_API_KEY=${{ secrets.ADMIN_API_KEY }}" \
             --set-env-vars "RAKUTEN_APPLICATION_ID=${{ secrets.RAKUTEN_APPLICATION_ID }}" \
             --set-env-vars "RAKUTEN_ACCESS_KEY=${{ secrets.RAKUTEN_ACCESS_KEY }}"
+
+      - name: Check candidate
+        run: |
+          url=$(gcloud run services describe "$SERVICE_NAME" --region "$REGION" --format=json \
+            | jq -er '.status.traffic[] | select(.tag == "candidate") | .url')
+          node scripts/smoke-check.mjs --api "$url"
+
+      - name: Switch traffic to candidate
+        run: gcloud run services update-traffic "$SERVICE_NAME" --region "$REGION" --to-latest
 
       - name: Show Service URL
         run: |

@@ -1,0 +1,45 @@
+name: Smoke Check Web (Production)
+
+on:
+  # Vercel が本番デプロイの完了を通知したときに実行する
+  deployment_status:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment == 'Production' &&
+      github.event.deployment.creator.login == 'vercel[bot]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+      - name: Check production pages
+        run: node scripts/smoke-check.mjs --web https://kidoku.net
+      # 同じ名前のIssueが開いている間は重ねて作らない
+      - name: Report failure
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 本番の自動確認に失敗しました
+          BODY: |
+            デプロイ後の確認で、本番の画面またはAPIが正常に応答しませんでした。
+
+            - コミット: ${{ github.sha }}
+            - ログ: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            復旧したらこのIssueを閉じてください。
+        run: |
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 200 \
+            --json title --jq 'map(select(.title == env.TITLE)) | length')
+          if [ "$open" = 0 ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+          fi

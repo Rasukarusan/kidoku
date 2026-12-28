@@ -90,9 +90,23 @@ curl http://localhost:4000/health
 | `.github/workflows/deploy-api-preview.yml` | PR（main/master 宛て、`apps/api/**` 変更時） | `kidoku-api-preview`（プレビュー） | `Preview` |
 
 - 本番: main/masterブランチに`apps/api/`配下の変更をプッシュすると自動デプロイ
+- 本番の新しい版は、`candidate` タグ付きで利用者に公開せずに配置する。`scripts/smoke-check.mjs` の確認が通ったときだけ通信を切り替え、失敗したときは元の版のまま残る
 - プレビュー: PR作成・更新時に全PR共通の単一サービス `kidoku-api-preview` へ自動デプロイ（最新のデプロイで上書き）。デプロイ後にPRへGraphQLエンドポイントURLがコメントされる
 
 > **Note**: `gcloud run deploy` はサービスが存在しなければ自動作成するため、プレビュー用サービスの事前作成は不要。初回ワークフロー実行時に `kidoku-api-preview` が作られる。フォークからのPRはSecretsにアクセスできないため、プレビューデプロイは同一リポジトリ内ブランチのPRでのみ動作する。
+
+### 直前の版に戻す
+
+```bash
+# 版の一覧から戻したいREVISIONを選ぶ
+gcloud run revisions list --service kidoku-api --region asia-northeast1
+
+gcloud run services update-traffic kidoku-api \
+  --region asia-northeast1 \
+  --to-revisions <REVISION>=100
+```
+
+次に自動デプロイが成功すると、通信は再び最新の版へ切り替わる。
 
 ### 手動デプロイ
 
