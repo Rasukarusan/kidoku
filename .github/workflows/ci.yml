@@ -23,6 +23,7 @@ jobs:
       - run: pnpm --filter api exec prisma generate
       - run: pnpm --filter web exec prisma generate
       - run: pnpm lint
+      - run: node --test scripts/factory-policy.test.mjs
 
   type-check:
     runs-on: ubuntu-24.04
@@ -37,6 +38,7 @@ jobs:
       - run: pnpm --filter api exec prisma generate
       - run: pnpm --filter web exec prisma generate
       - run: pnpm check-types
+      - run: node scripts/strict-baseline.mjs
 
   test-api:
     runs-on: ubuntu-24.04

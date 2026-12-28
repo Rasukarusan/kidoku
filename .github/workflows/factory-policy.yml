@@ -1,0 +1,32 @@
+name: Factory Policy
+
+# ワークフローと判定スクリプトは、PRの内容ではなくマージ先のものを使う。
+# PRが判定そのものを書き換えられないようにするため、PRのコードは取得も実行もしない。
+on:
+  pull_request_target:
+    branches: [main, master]
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+concurrency:
+  group: factory-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  factory-policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+      - run: node scripts/factory-policy.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
