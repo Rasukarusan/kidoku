@@ -124,6 +124,8 @@ test.each([
   call('list_books', { perPage: 101 }),
   call('list_books', { page: 0 }),
   call('list_books', null),
+  call('list_books', { author: 1 }),
+  call('list_books', { author: 'a'.repeat(201) }),
   call('delete_book', { id: 1 }),
 ])('rejects invalid arguments without querying books: %j', async (request) => {
   await expect(handleMcpRequest(request, 'user-1')).resolves.toMatchObject({
@@ -186,6 +188,61 @@ test('generic item listing carries type and collection filters without returning
     })
   )
   expect(JSON.stringify(result)).toContain('movie')
+})
+
+describe('author search', () => {
+  beforeEach(() => {
+    prisma.item.findMany.mockResolvedValueOnce([
+      { id: 1, attributes: { authors: ['村上 春樹'] } },
+      { id: 2, attributes: { authors: ['柴田元幸', '村上春樹'] } },
+      { id: 3, attributes: { authors: ['村上龍'] } },
+      { id: 4, attributes: { directors: ['村上春樹'] } },
+      { id: 5, attributes: { authors: ['Martin Ｆowler'] } },
+    ])
+  })
+
+  test.each([
+    ['村上春樹', [1, 2]],
+    [' 村上　春樹 ', [1, 2]],
+    ['村上', [1, 2, 3]],
+    ['martin fowler', [5]],
+    ['該当なし', []],
+  ])('list_books filters by author %s', async (author, ids) => {
+    reading.countBooks.mockResolvedValue(0)
+    reading.readBooks.mockResolvedValue([])
+    prisma.$transaction.mockImplementation(
+      async (callback: (tx: unknown) => unknown) => callback(prisma)
+    )
+    await handleMcpRequest(call('list_books', { author }), 'owner')
+    expect(prisma.item.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 'owner' } })
+    )
+    expect(reading.countBooks).toHaveBeenCalledWith(prisma, {
+      userId: 'owner',
+      id: ids,
+    })
+  })
+
+  test('list_items combines author with the other filters', async () => {
+    prisma.$transaction.mockResolvedValue([0, []])
+    await handleMcpRequest(
+      call('list_items', {
+        author: '村上春樹',
+        query: '森',
+        itemTypeId: 'book',
+      }),
+      'owner',
+      'items:read'
+    )
+    expect(prisma.item.count).toHaveBeenCalledWith({
+      where: {
+        userId: 'owner',
+        title: { contains: '森' },
+        id: { in: [1, 2] },
+        itemTypeId: 'book',
+      },
+    })
+  })
 })
 
 test('legacy book grants cannot access generic private collection records', async () => {

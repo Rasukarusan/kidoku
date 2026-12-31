@@ -1,15 +1,24 @@
 import type { Prisma } from '@prisma/client'
 import prisma from '@/libs/prisma'
 import type { Pagination } from '@/utils/pagination'
+import { findPersonalItemIdsByAuthor } from './author-search'
 
 export async function listPersonalItems(
   userId: string,
   { page, perPage }: Pagination,
-  filter: { query?: string; itemTypeId?: string; collectionId?: number } = {}
+  filter: {
+    query?: string
+    author?: string
+    itemTypeId?: string
+    collectionId?: number
+  } = {}
 ) {
   const where: Prisma.ItemWhereInput = {
     userId,
     ...(filter.query ? { title: { contains: filter.query } } : {}),
+    ...(filter.author
+      ? { id: { in: await findPersonalItemIdsByAuthor(userId, filter.author) } }
+      : {}),
     ...(filter.itemTypeId ? { itemTypeId: filter.itemTypeId } : {}),
     ...(filter.collectionId
       ? { collections: { some: { collectionId: filter.collectionId } } }
