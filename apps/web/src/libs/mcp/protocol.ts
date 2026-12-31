@@ -12,17 +12,24 @@ const annotations = {
   idempotentHint: true,
   openWorldHint: false,
 }
+const authorSchema = {
+  type: 'string',
+  maxLength: 200,
+  description:
+    '著者名の一部。共著者も対象で、空白・全角半角・大文字小文字の違いは無視します。他の条件とはANDで絞り込みます。',
+}
 export const tools = [
   {
     name: 'list_items',
     description:
-      '自分のコレクションのアイテムを種類・所属・タイトルで検索します。メモと履歴本文は get_item で取得してください。',
+      '自分のコレクションのアイテムを種類・所属・タイトル（query）・著者（author）で検索します。メモと履歴本文は get_item で取得してください。',
     inputSchema: {
       type: 'object',
       properties: {
         page: { type: 'integer', minimum: 1 },
         perPage: { type: 'integer', minimum: 1, maximum: 100 },
         query: { type: 'string', maxLength: 200 },
+        author: authorSchema,
         itemTypeId: { type: 'string', maxLength: 40 },
         collectionId: { type: 'integer', minimum: 1 },
       },
@@ -55,13 +62,14 @@ export const tools = [
   {
     name: 'list_books',
     description:
-      '自分の読書記録を一覧・検索します。タイトル・著者・メモを検索できます。メモ本文は get_book で取得してください。',
+      '自分の読書記録を一覧・検索します。著者で探すときは author、タイトル・著者・メモをまとめて探すときは query を使います。メモ本文は get_book で取得してください。',
     inputSchema: {
       type: 'object',
       properties: {
         page: { type: 'integer', minimum: 1, maximum: 1000000, default: 1 },
         perPage: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
         query: { type: 'string', maxLength: 200 },
+        author: authorSchema,
       },
       additionalProperties: false,
     },
@@ -98,6 +106,10 @@ function integer(value: unknown, fallback: number, max: number) {
     ? parsed
     : null
 }
+const isSearchText = (value: unknown) =>
+  value === undefined || (typeof value === 'string' && value.length <= 200)
+const trimmed = (value: unknown) =>
+  typeof value === 'string' ? value.trim() : undefined
 export const rpcError = (id: unknown, code: number, message: string) => ({
   jsonrpc: '2.0',
   id: typeof id === 'string' || typeof id === 'number' ? id : null,
@@ -197,12 +209,17 @@ export async function handleMcpRequest(
       collectionId === null ||
       Object.keys(args).some(
         (key) =>
-          !['page', 'perPage', 'query', 'itemTypeId', 'collectionId'].includes(
-            key
-          )
+          ![
+            'page',
+            'perPage',
+            'query',
+            'author',
+            'itemTypeId',
+            'collectionId',
+          ].includes(key)
       ) ||
-      (args.query !== undefined &&
-        (typeof args.query !== 'string' || args.query.length > 200)) ||
+      !isSearchText(args.query) ||
+      !isSearchText(args.author) ||
       (args.itemTypeId !== undefined &&
         (typeof args.itemTypeId !== 'string' || args.itemTypeId.length > 40))
     )
@@ -214,6 +231,7 @@ export async function handleMcpRequest(
           { page, perPage },
           {
             query: args.query as string,
+            author: trimmed(args.author),
             itemTypeId: args.itemTypeId as string,
             collectionId,
           }
@@ -237,16 +255,16 @@ export async function handleMcpRequest(
       page === null ||
       perPage === null ||
       Object.keys(args).some(
-        (key) => !['page', 'perPage', 'query'].includes(key)
+        (key) => !['page', 'perPage', 'query', 'author'].includes(key)
       ) ||
-      (args.query !== undefined &&
-        (typeof args.query !== 'string' || args.query.length > 200))
+      !isSearchText(args.query) ||
+      !isSearchText(args.author)
     )
       return rpcError(request.id, -32602, 'Invalid list_books arguments')
     const books = await listPersonalBooks(
       userId,
       { page, perPage },
-      typeof args.query === 'string' ? args.query.trim() : undefined
+      { query: trimmed(args.query), author: trimmed(args.author) }
     )
     return result(
       content({

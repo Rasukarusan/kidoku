@@ -5,6 +5,7 @@ import {
   BookFilter,
   ReadingBook,
 } from '@kidoku/reading-store'
+import { findPersonalItemIdsByAuthor } from '@/libs/collections/author-search'
 import prisma from '@/libs/prisma'
 import type { Pagination } from '@/utils/pagination'
 
@@ -26,12 +27,15 @@ function serialize(book: ReadingBook) {
 export async function listPersonalBooks(
   userId: string,
   { page, perPage }: Pagination,
-  query?: string
+  { query, author }: { query?: string; author?: string } = {}
 ) {
   const filter: BookFilter = {
     userId,
     ...(query
       ? { search: { text: query, fields: ['title', 'author', 'memo'] } }
+      : {}),
+    ...(author
+      ? { id: await findPersonalItemIdsByAuthor(userId, author) }
       : {}),
   }
   const [total, books] = await prisma.$transaction(async (tx) =>
