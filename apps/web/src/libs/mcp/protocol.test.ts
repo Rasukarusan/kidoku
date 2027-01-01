@@ -127,12 +127,14 @@ test.each([
   call('list_books', { author: 1 }),
   call('list_books', { author: 'a'.repeat(201) }),
   call('delete_book', { id: 1 }),
+  call('list_sheets', { userId: 'user-2' }),
 ])('rejects invalid arguments without querying books: %j', async (request) => {
   await expect(handleMcpRequest(request, 'user-1')).resolves.toMatchObject({
     error: { code: -32602 },
   })
   expect(reading.readBook).not.toHaveBeenCalled()
   expect(reading.readBooks).not.toHaveBeenCalled()
+  expect(prisma.collection.findMany).not.toHaveBeenCalled()
 })
 
 test.each([
@@ -245,6 +247,31 @@ describe('author search', () => {
   })
 })
 
+test.each(['books:read', 'items:read'])(
+  'list_sheets returns the owner sheets with book counts for %s',
+  async (scope) => {
+    prisma.collection.findMany.mockResolvedValue([
+      { id: 2, name: '2026', _count: { items: 3 } },
+      { id: 1, name: '2025', _count: { items: 0 } },
+    ])
+    const result = (await handleMcpRequest(
+      call('list_sheets', {}),
+      'owner',
+      scope
+    )) as { result: { content: { text: string }[] } }
+    expect(prisma.collection.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: 'owner' },
+        orderBy: [{ position: 'desc' }, { id: 'desc' }],
+      })
+    )
+    expect(JSON.parse(result.result.content[0].text)).toEqual([
+      { id: 2, name: '2026', bookCount: 3 },
+      { id: 1, name: '2025', bookCount: 0 },
+    ])
+  }
+)
+
 test('legacy book grants cannot access generic private collection records', async () => {
   const result = await handleMcpRequest(
     call('get_item', { id: 99 }),
@@ -263,6 +290,7 @@ test('legacy book grants cannot access generic private collection records', asyn
   expect(list).toMatchObject({
     result: {
       tools: [
+        expect.objectContaining({ name: 'list_sheets' }),
         expect.objectContaining({ name: 'list_books' }),
         expect.objectContaining({ name: 'get_book' }),
       ],

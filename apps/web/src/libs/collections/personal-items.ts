@@ -74,6 +74,23 @@ export async function getPersonalItem(userId: string, id: number) {
   }
 }
 
+/** 本棚画面と同じ並び順で、シートごとの本の冊数を返す。本以外のアイテムは数えない。 */
+export async function listPersonalSheets(userId: string) {
+  return (
+    await prisma.collection.findMany({
+      where: { userId },
+      select: {
+        id: true,
+        name: true,
+        _count: {
+          select: { items: { where: { item: { itemTypeId: 'book' } } } },
+        },
+      },
+      orderBy: [{ position: 'desc' }, { id: 'desc' }],
+    })
+  ).map(({ _count, ...sheet }) => ({ ...sheet, bookCount: _count.items }))
+}
+
 export async function listPersonalCollections(userId: string) {
   return (
     await prisma.collection.findMany({
