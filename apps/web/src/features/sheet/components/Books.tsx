@@ -14,8 +14,15 @@ interface Props {
   books: Book[]
   /** 一覧を区切る見出し。同じ見出しが続く本を1つのまとまりとして表示する */
   getGroupLabel?: (book: Book) => string | null
+  /** 見出しの行で区切らず、まとまりの最初の本に小さく添える */
+  subtleGroups?: boolean
 }
-export const Books: React.FC<Props> = ({ bookId, books, getGroupLabel }) => {
+export const Books: React.FC<Props> = ({
+  bookId,
+  books,
+  getGroupLabel,
+  subtleGroups = false,
+}) => {
   const initialHovers = Array(books.length).fill(false)
   const router = useRouter()
   const [hovers, setHovers] = useState(initialHovers)
@@ -72,7 +79,7 @@ export const Books: React.FC<Props> = ({ bookId, books, getGroupLabel }) => {
           const heading = headings?.get(i)
           return (
             <Fragment key={book.title + i}>
-              {heading && (
+              {heading && !subtleGroups && (
                 <h3 className="col-span-full border-b border-gray-300 pb-1">
                   <BookGroupHeading {...heading} />
                 </h3>
@@ -92,6 +99,11 @@ export const Books: React.FC<Props> = ({ bookId, books, getGroupLabel }) => {
                       onClick={(e) => onClickImage(book, e)}
                       loading={i > 6 ? 'lazy' : 'eager'}
                     />
+                    {heading && subtleGroups && (
+                      <span className="absolute bottom-full left-0 whitespace-nowrap text-[10px] leading-4 text-gray-400">
+                        {heading.label}
+                      </span>
+                    )}
                     {!book.isPublicMemo && (
                       <p className="absolute right-[-5px] top-[-3px]">
                         <AiFillLock size={25} />

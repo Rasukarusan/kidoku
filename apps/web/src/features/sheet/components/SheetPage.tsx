@@ -217,6 +217,8 @@ export const SheetPage: React.FC<Props> = ({
     () => sortBooks(currentData, sortBy),
     [currentData, sortBy]
   )
+  // 登録順は普段の表示なので、区切りを目立たせない
+  const subtleGroups = sortBy === 'default'
   const groupLabel = (book: Book) => getGroupLabel(book, sortBy, !!isMine)
 
   if (data.length === 0) {
@@ -368,10 +370,15 @@ export const SheetPage: React.FC<Props> = ({
           <Books
             books={sortedBooks}
             getGroupLabel={groupLabel}
+            subtleGroups={subtleGroups}
             bookId={(router.query.book as string) || ''}
           />
         ) : (
-          <BookRows books={sortedBooks} getGroupLabel={groupLabel} />
+          <BookRows
+            books={sortedBooks}
+            getGroupLabel={groupLabel}
+            subtleGroups={subtleGroups}
+          />
         )}
       </div>
 
