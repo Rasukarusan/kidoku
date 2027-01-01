@@ -46,8 +46,17 @@
 
 1. PRを作り、直した問題、確かめた方法、別のエージェントの指摘と対応を書く
 2. `factory` ラベルを付ける
-3. `ci-gate` と `factory-policy` が成功したら、GitHubの自動マージを有効にする
-4. 失敗したら原因を直す。2回直しても通らなければPRを閉じ、理由をコメントに残す
+3. `ci-gate` と `factory-policy` の成功を待つ
+4. `master` の判定スクリプトを手元でも実行し、合格したらGitHubの自動マージを有効にする。CIの判定はPRが `.github/` を書き換えると変えられるため、省略しない
+
+   ```bash
+   git fetch origin master
+   git show origin/master:scripts/factory-policy.mjs > /tmp/factory-policy.mjs
+   GITHUB_TOKEN="$(gh auth token)" GITHUB_REPOSITORY=Rasukarusan/kidoku PR_NUMBER=<番号> \
+     NODE_USE_ENV_PROXY=1 node /tmp/factory-policy.mjs
+   ```
+
+5. 失敗したら原因を直す。2回直しても通らなければPRを閉じ、理由をコメントに残す
 
 `factory` ラベルのないPRは、自動マージを有効にしない。
 

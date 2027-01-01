@@ -1,9 +1,11 @@
 name: Factory Policy
 
-# ワークフローと判定スクリプトは、PRの内容ではなくマージ先のものを使う。
-# PRが判定そのものを書き換えられないようにするため、PRのコードは取得も実行もしない。
+# 判定スクリプトはマージ先のものを使い、PRのコードは取得も実行もしない。
+# 公開リポジトリでは pull_request_target が既定で禁止されているため、pull_request を使う。
+# その場合、PRがこのファイル自体を書き換えると判定を変えられる。
+# 自動マージを有効にする前に、手順書に従って手元でも判定する。
 on:
-  pull_request_target:
+  pull_request:
     branches: [main, master]
     types: [opened, reopened, synchronize, labeled, unlabeled]
 
@@ -22,6 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.base.ref }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
