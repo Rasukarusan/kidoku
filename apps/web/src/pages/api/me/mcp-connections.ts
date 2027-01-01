@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/pages/api/auth/[...nextauth]'
 import prisma from '@/libs/prisma'
 import { mcpUrls } from '@/libs/mcp/oauth'
+import { hasMcpScope, MCP_WRITE_SCOPE } from '@/libs/mcp/scopes'
 import { isClientIdUrl } from '@/libs/mcp/client-metadata'
 
 export default async function handler(
@@ -21,10 +22,17 @@ export default async function handler(
           tokenHash: { not: null },
           expiresAt: { gt: new Date() },
         },
-        select: { id: true, clientId: true, clientName: true, expiresAt: true },
+        select: {
+          id: true,
+          clientId: true,
+          clientName: true,
+          expiresAt: true,
+          scope: true,
+        },
       })
-      const connections = grants.map(({ clientId, ...grant }) => ({
+      const connections = grants.map(({ clientId, scope, ...grant }) => ({
         ...grant,
+        canWrite: hasMcpScope(scope, MCP_WRITE_SCOPE),
         clientHost: isClientIdUrl(clientId) ? new URL(clientId).hostname : null,
       }))
       return res.json({ connections })

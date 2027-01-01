@@ -1,5 +1,27 @@
 import crypto from 'crypto'
 
+type GraphQLErrorItem = {
+  message?: string
+  extensions?: { originalError?: { statusCode?: number } }
+}
+
+/** バックエンドが返したGraphQLエラー */
+export class GraphQLRequestError extends Error {
+  constructor(private readonly errors: GraphQLErrorItem[]) {
+    super(`GraphQL errors: ${JSON.stringify(errors)}`)
+  }
+
+  /**
+   * 入力の誤りや対象なしなど、利用者に見せてよいと分類されたメッセージ。
+   * NestJSは404のcodeもINTERNAL_SERVER_ERRORにするため、元のステータスで判定する。
+   */
+  get userMessage(): string | undefined {
+    return this.errors.find(({ extensions }) =>
+      [400, 404].includes(extensions?.originalError?.statusCode ?? 0)
+    )?.message
+  }
+}
+
 /**
  * NestJS GraphQLバックエンドへのクライアント
  * HMAC-SHA256署名を使用した認証を自動的に行う
@@ -77,7 +99,7 @@ export class GraphQLBackendClient {
     // GraphQLエラーチェック
     if (result.errors) {
       console.error('GraphQL errors:', result.errors)
-      throw new Error(`GraphQL errors: ${JSON.stringify(result.errors)}`)
+      throw new GraphQLRequestError(result.errors)
     }
 
     return result.data

@@ -14,6 +14,9 @@ jest.mock('@kidoku/reading-store', () => ({
   readBook: jest.fn(),
   countBooks: jest.fn(),
 }))
+jest.mock('@/libs/graphql/backend-client', () => ({
+  graphqlClient: { execute: jest.fn() },
+}))
 const reading = jest.requireMock('@kidoku/reading-store')
 const prisma = jest.requireMock('@/libs/prisma').default
 const call = (name: string, args: unknown) => ({

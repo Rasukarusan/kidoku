@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import {
   authenticateMcpGrant,
-  MCP_ITEMS_SCOPE,
+  MCP_READ_WRITE_SCOPE,
   mcpUrls,
 } from '@/libs/mcp/oauth'
 import {
@@ -23,7 +23,7 @@ export default async function handler(
     if (!grant) {
       res.setHeader(
         'WWW-Authenticate',
-        `Bearer resource_metadata="${urls.resourceMetadata}", scope="${MCP_ITEMS_SCOPE}"${req.headers.authorization ? ', error="invalid_token"' : ''}`
+        `Bearer resource_metadata="${urls.resourceMetadata}", scope="${MCP_READ_WRITE_SCOPE}"${req.headers.authorization ? ', error="invalid_token"' : ''}`
       )
       return res
         .status(401)
@@ -62,7 +62,12 @@ export default async function handler(
             'Accept must include application/json and text/event-stream'
           )
         )
-    const result = await handleMcpRequest(req.body, grant.userId, grant.scope)
+    const result = await handleMcpRequest(
+      req.body,
+      grant.userId,
+      grant.scope,
+      (path) => res.revalidate(path)
+    )
     if (result === null) {
       res.status(202).end()
       return
@@ -78,4 +83,5 @@ export default async function handler(
   }
 }
 
-export const config = { api: { bodyParser: { sizeLimit: '64kb' } } }
+// メモは10万文字まで書き込めるため、日本語でも収まる大きさにする
+export const config = { api: { bodyParser: { sizeLimit: '1mb' } } }

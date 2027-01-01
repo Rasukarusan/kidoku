@@ -291,7 +291,7 @@ export const ProfilePage: React.FC<Props> = ({ name, image }) => {
         <h3 className="mb-1 text-sm font-bold text-gray-700">MCP 接続</h3>
         <p className="mb-4 text-xs text-gray-500">
           Google
-          ログインで、対応アプリに読書記録とメモの読み取りを許可できます。
+          ログインで、対応アプリに読書記録とメモの読み取り・書き込みを許可できます。
         </p>
         <Link
           href="/settings/mcp"

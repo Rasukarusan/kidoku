@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import * as net from 'net';
 
@@ -29,7 +30,9 @@ async function findAvailablePort(
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // 既定の100KBでは、上限の10万文字に近い日本語のメモを受け取れない
+  app.useBodyParser('json', { limit: '1mb' });
   const basePort = Number(process.env.PORT) || 4000;
   const port = await findAvailablePort(basePort);
 

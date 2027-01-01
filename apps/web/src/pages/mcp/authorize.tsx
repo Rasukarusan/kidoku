@@ -11,7 +11,12 @@ import {
   OAuthError,
   validateAuthorization,
 } from '@/libs/mcp/oauth'
-import { MCP_SCOPE, MCP_ITEMS_SCOPE } from '@/libs/mcp/scopes'
+import {
+  hasMcpScope,
+  MCP_ITEMS_SCOPE,
+  MCP_SCOPE,
+  MCP_WRITE_SCOPE,
+} from '@/libs/mcp/scopes'
 
 type Account = {
   name: string | null
@@ -84,19 +89,19 @@ const McpAuthorize: NextPageWithLayout<Props> = ({
   callbackUrl,
   error,
 }) => {
-  const permissions =
-    scope === MCP_ITEMS_SCOPE
-      ? [
-          {
-            title: 'コレクションとアイテムの一覧・検索',
-            detail: '本・映画など全種類の属性と所属情報',
-          },
-          {
-            title: 'アイテムの詳細と履歴',
-            detail: '非公開を含むメモ全文・評価・読了や鑑賞などの履歴',
-          },
-        ]
-      : bookPermissions
+  const canWrite = hasMcpScope(scope, MCP_WRITE_SCOPE)
+  const permissions = hasMcpScope(scope, MCP_ITEMS_SCOPE)
+    ? [
+        {
+          title: 'コレクションとアイテムの一覧・検索',
+          detail: '本・映画など全種類の属性と所属情報',
+        },
+        {
+          title: 'アイテムの詳細と履歴',
+          detail: '非公開を含むメモ全文・評価・読了や鑑賞などの履歴',
+        },
+      ]
+    : bookPermissions
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12 text-gray-800">
       <ConnectionIcons />
@@ -127,7 +132,7 @@ const McpAuthorize: NextPageWithLayout<Props> = ({
         <>
           <h1 className="mb-2 text-center text-xl font-bold">
             <span className="block break-all text-gray-500">{clientName}</span>
-            に読み取りを許可しますか？
+            に{canWrite ? '読み取りと書き込み' : '読み取り'}を許可しますか？
           </h1>
           <p className="mb-6 text-center text-xs text-gray-500">
             {clientHost ? (
@@ -157,12 +162,32 @@ const McpAuthorize: NextPageWithLayout<Props> = ({
                 </li>
               ))}
             </ul>
+            {canWrite && (
+              <label className="flex cursor-pointer gap-3 border-t border-gray-200 p-4">
+                <input
+                  type="checkbox"
+                  name="write"
+                  form="mcp-consent"
+                  defaultChecked
+                  className="mt-0.5 h-5 w-5 shrink-0"
+                />
+                <span>
+                  <span className="block text-sm font-bold">
+                    登録・変更・削除も許可する
+                  </span>
+                  <span className="block text-sm text-gray-500">
+                    本・映画などのアイテム、メモ、履歴、コレクションへの書き込み。削除した内容は元に戻せません。チェックを外すと読み取りだけを許可します。
+                  </span>
+                </span>
+              </label>
+            )}
             <p className="border-t border-gray-200 p-4 text-xs leading-relaxed text-gray-500">
-              本の追加・変更・削除はできません。接続は「設定 → MCP
-              接続」からいつでも解除できます。
+              {!canWrite && '本の追加・変更・削除はできません。'}
+              接続は「設定 → MCP 接続」からいつでも解除できます。
             </p>
           </div>
           <form
+            id="mcp-consent"
             method="post"
             action="/api/mcp/oauth/authorize"
             className="mb-6 grid grid-cols-2 gap-3"
