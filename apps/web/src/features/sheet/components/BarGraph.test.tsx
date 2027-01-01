@@ -50,9 +50,7 @@ it('shows January through December in calendar order with monthly and cumulative
     book(4, '6月'),
   ]
   const original = [...records]
-  render(
-    <BarGraph records={records} setShowData={jest.fn()} setFilter={jest.fn()} />
-  )
+  render(<BarGraph records={records} setFilter={jest.fn()} />)
 
   expect(chartData().map(({ name }) => name)).toEqual([
     '1月',
@@ -79,19 +77,16 @@ it('shows January through December in calendar order with monthly and cumulative
 })
 
 it('shows all twelve months for an empty sheet and recalculates when the sheet changes', () => {
-  const props = { setShowData: jest.fn(), setFilter: jest.fn() }
+  const props = { setFilter: jest.fn() }
   const { rerender } = render(
     <BarGraph {...props} records={[book(1, '1月')]} />
   )
   rerender(<BarGraph {...props} records={[]} />)
 
   expect(chartData()).toHaveLength(12)
-  expect(
-    chartData().every(
-      ({ count, sum, children }) =>
-        count === 0 && sum === 0 && children.length === 0
-    )
-  ).toBe(true)
+  expect(chartData().every(({ count, sum }) => count === 0 && sum === 0)).toBe(
+    true
+  )
 
   rerender(<BarGraph {...props} records={[book(2, '12月')]} />)
   expect(chartData()[0].sum).toBe(0)
@@ -100,23 +95,13 @@ it('shows all twelve months for an empty sheet and recalculates when the sheet c
 
 it('filters by the clicked month, clears on a second click, and handles zero-book months', () => {
   const records = [book(1, '12月'), book(2, '1月'), book(3, '12月')]
-  const setShowData = jest.fn()
   const setFilter = jest.fn()
-  render(
-    <BarGraph
-      records={records}
-      setShowData={setShowData}
-      setFilter={setFilter}
-    />
-  )
+  render(<BarGraph records={records} setFilter={setFilter} />)
 
   clickMonth(11)
   expect(setFilter).toHaveBeenLastCalledWith('12月')
-  expect(setShowData).toHaveBeenLastCalledWith([records[0], records[2]])
   clickMonth(11)
-  expect(setFilter).toHaveBeenLastCalledWith('')
-  expect(setShowData).toHaveBeenLastCalledWith(records)
+  expect(setFilter).toHaveBeenLastCalledWith(null)
   clickMonth(1)
   expect(setFilter).toHaveBeenLastCalledWith('2月')
-  expect(setShowData).toHaveBeenLastCalledWith([])
 })

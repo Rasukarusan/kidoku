@@ -13,15 +13,14 @@ import { Book } from '@/types/book'
 
 interface Props {
   records: Book[]
-  setShowData: (newData: Book[]) => void
-  setFilter: (filter: string) => void
+  // 絞り込みを解除するときは null を渡す
+  setFilter: (filter: string | null) => void
 }
 
 interface Data {
   name: string
   count: number
   sum: number
-  children: Book[]
 }
 
 const formatter = (value, name) => {
@@ -44,23 +43,17 @@ const colors = [
   '#2B2F6C',
 ]
 
-export const BarGraph: React.FC<Props> = ({
-  records,
-  setShowData,
-  setFilter,
-}) => {
+export const BarGraph: React.FC<Props> = ({ records, setFilter }) => {
   const data = useMemo(() => {
     // 入力レコードの順序に関係なく、0冊の月も含めて1〜12月を表示する。
     const months: Omit<Data, 'sum'>[] = Array.from({ length: 12 }, (_, i) => ({
       name: `${i + 1}月`,
       count: 0,
-      children: [],
     }))
     records.forEach((record) => {
       const month = months.find((month) => month.name === record.month)
       if (month) {
         month.count += 1
-        month.children.push(record)
       }
     })
     let sum = 0
@@ -73,13 +66,10 @@ export const BarGraph: React.FC<Props> = ({
   const onClick = (node, index) => {
     if (index === activeIndex) {
       setActiveIndex(null)
-      setShowData(records)
-      setFilter('')
+      setFilter(null)
     } else {
       setActiveIndex(index)
-      const newData = data.filter((v) => v.name === node.name)[0].children
       setFilter(node.name)
-      setShowData(newData)
     }
   }
 

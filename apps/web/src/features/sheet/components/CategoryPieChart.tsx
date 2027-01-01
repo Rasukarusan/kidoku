@@ -5,16 +5,11 @@ import { BasePieChart, PieSlice } from './BasePieChart'
 interface Props {
   sheet: string
   records: Book[]
-  setShowData: (newData: Book[]) => void
-  setFilter: (filter: string) => void
+  // 絞り込みを解除するときは null を渡す
+  setFilter: (filter: string | null) => void
 }
 
-export function CategoryPieChart({
-  sheet,
-  records,
-  setShowData,
-  setFilter,
-}: Props) {
+export function CategoryPieChart({ sheet, records, setFilter }: Props) {
   const data: PieSlice[] = useMemo(() => {
     const categories: Record<string, number> = {}
     records.forEach((record) => {
@@ -32,23 +27,13 @@ export function CategoryPieChart({
     })
   }, [records])
 
-  const onSelect = (name: string) => {
-    setFilter(name)
-    setShowData(records.filter((record) => record.category === name))
-  }
-
-  const onDeselect = () => {
-    setShowData(records)
-    setFilter('')
-  }
-
   return (
     <div style={{ width: '100%', height: '300px' }} key={sheet}>
       <BasePieChart
         data={data}
         outerRadius={100}
-        onSelect={onSelect}
-        onDeselect={onDeselect}
+        onSelect={setFilter}
+        onDeselect={() => setFilter(null)}
       />
     </div>
   )

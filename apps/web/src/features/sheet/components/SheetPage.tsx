@@ -42,6 +42,9 @@ const getImpressionValue = (impression: string): number => {
   return map[impression] ?? 0
 }
 
+// グラフで選択した絞り込み条件
+type BookFilter = { key: 'month' | 'category'; value: string }
+
 interface Props {
   data: Book[]
   year: string
@@ -90,7 +93,8 @@ export const SheetPage: React.FC<Props> = ({
                 userId: book.userId,
                 month: book.finished
                   ? ((dayjs(book.finished).format('M') + '月') as Book['month'])
-                  : ('1月' as Book['month']),
+                  : // getStaticProps（グラフの集計元）と同じく、未読了の本は今月とする
+                    ((dayjs().format('M') + '月') as Book['month']),
                 title: book.title,
                 author: book.author,
                 category: book.category,
@@ -108,10 +112,9 @@ export const SheetPage: React.FC<Props> = ({
         : { books: data },
     [booksData, data, year]
   )
-  const [currentData, setCurrentData] = useState<Book[]>(data)
   // 一覧表示か書影表示か
   const [mode, setMode] = useState<'row' | 'grid'>('grid')
-  const [filter, setFilter] = useState('')
+  const [filter, setFilter] = useState<BookFilter | null>(null)
   const [sortBy, setSortBy] = useState<
     'default' | 'impression_desc' | 'impression_asc' | 'memo_desc' | 'memo_asc'
   >('default')
@@ -125,6 +128,13 @@ export const SheetPage: React.FC<Props> = ({
   const [fullPageBook, setFullPageBook] = useState<Book>(null)
 
   const isMine = session && session.user.id === userId
+  // 表示する本は絞り込み条件から都度求める。本の更新や削除で一覧を再取得しても絞り込みを維持するため。
+  const currentData = useMemo(() => {
+    const books: Book[] = isMine ? res.books : data
+    return filter
+      ? books.filter((book) => book[filter.key] === filter.value)
+      : books
+  }, [isMine, res, data, filter])
   const host = process.env.NEXT_PUBLIC_HOST || 'https://kidoku.net'
   const monthlySummary = useMemo(() => {
     const counts = data.reduce(
@@ -196,25 +206,13 @@ export const SheetPage: React.FC<Props> = ({
 
   // シート切り替え時にステートをリセット
   useEffect(() => {
-    setFilter('')
+    setFilter(null)
     setSortBy('default')
     setOpenSidebar(false)
     setSidebarBook(null)
     setOpenFullPageModal(false)
     setFullPageBook(null)
   }, [year])
-
-  useEffect(() => {
-    if (isMine) {
-      setCurrentData(res?.books || [])
-    } else {
-      setCurrentData(data)
-    }
-  }, [res, isMine, data])
-
-  const setShowData = (newData: Book[]) => {
-    setCurrentData(newData)
-  }
 
   const handleChange = (newMode: 'row' | 'grid') => {
     setMode(newMode)
@@ -316,8 +314,9 @@ export const SheetPage: React.FC<Props> = ({
           <TitleWithLine text="月ごとの読書数" className="mb-4" />
           <BarGraph
             records={data}
-            setShowData={setShowData}
-            setFilter={(newFilter) => setFilter(newFilter)}
+            setFilter={(month) =>
+              setFilter(month === null ? null : { key: 'month', value: month })
+            }
           />
         </div>
         <div className="w-full text-center sm:w-1/2">
@@ -325,27 +324,21 @@ export const SheetPage: React.FC<Props> = ({
           <CategoryPieChart
             sheet={year}
             records={data}
-            setShowData={setShowData}
-            setFilter={(newFilter) => setFilter(newFilter)}
+            setFilter={(category) =>
+              setFilter(
+                category === null ? null : { key: 'category', value: category }
+              )
+            }
           />
         </div>
       </div>
 
       <div className="mb-8 flex items-center justify-center sm:mb-8">
         <div className="mr-2 h-6 text-2xl font-bold">
-          {filter && `「${filter}」の本`}
+          {filter && `「${filter.value}」の本`}
         </div>
         {filter && (
-          <button
-            onClick={() => {
-              setFilter('')
-              if (isMine) {
-                setCurrentData(res.books)
-              } else {
-                setCurrentData(data)
-              }
-            }}
-          >
+          <button onClick={() => setFilter(null)} aria-label="絞り込みを解除">
             <IoMdCloseCircle size={20} />
           </button>
         )}
