@@ -54,7 +54,7 @@ export const sortBooks = (books: Book[], sortBy: SortBy): Book[] => {
 const getCreatedMonth = (book: Book): string | null => {
   if (!book.created) return null
   const jst = new Date(getCreatedTime(book) + 9 * 60 * 60 * 1000)
-  return `${jst.getUTCFullYear()}年${jst.getUTCMonth() + 1}月に登録`
+  return `${jst.getUTCFullYear()}年${jst.getUTCMonth() + 1}月`
 }
 
 const getMemoLengthLabel = (book: Book, isMine: boolean): string => {

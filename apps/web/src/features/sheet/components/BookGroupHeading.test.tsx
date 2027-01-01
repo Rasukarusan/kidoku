@@ -35,3 +35,31 @@ it('一覧表示で区切りの見出しを出す', () => {
   render(<BookRows books={books} getGroupLabel={label} />)
   expect(headings()).toEqual(['◎2冊', '△1冊'])
 })
+
+it.each([
+  [
+    '書影',
+    <Books
+      key="grid"
+      bookId=""
+      books={books}
+      getGroupLabel={label}
+      subtleGroups
+    />,
+  ],
+  [
+    '一覧',
+    <BookRows
+      key="list"
+      books={books}
+      getGroupLabel={() => 'まとまり'}
+      subtleGroups
+    />,
+  ],
+])('控えめな区切りでは見出しの行も冊数も出さない（%s）', (name, view) => {
+  render(view)
+  expect(headings()).toEqual([])
+  expect(screen.getAllByText(name === '書影' ? '◎' : 'まとまり')).toHaveLength(
+    1
+  )
+})

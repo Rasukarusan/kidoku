@@ -12,9 +12,15 @@ interface Props {
   books: Book[]
   /** 一覧を区切る見出し。同じ見出しが続く本を1つのまとまりとして表示する */
   getGroupLabel: (book: Book) => string | null
+  /** 見出しの行で区切らず、まとまりの最初の本に小さく添える */
+  subtleGroups?: boolean
 }
 
-export const BookRows: React.FC<Props> = ({ books, getGroupLabel }) => {
+export const BookRows: React.FC<Props> = ({
+  books,
+  getGroupLabel,
+  subtleGroups = false,
+}) => {
   const { data: session } = useSession()
   const router = useRouter()
   const pc = 'hidden sm:table-cell'
@@ -63,7 +69,7 @@ export const BookRows: React.FC<Props> = ({ books, getGroupLabel }) => {
             const heading = headings.get(i)
             return (
               <Fragment key={`${book.title}-${i}`}>
-                {heading && (
+                {heading && !subtleGroups && (
                   <tr className="border-b bg-gray-100">
                     <th scope="colgroup" colSpan={6} className="px-4 py-2">
                       <BookGroupHeading {...heading} />
@@ -88,6 +94,11 @@ export const BookRows: React.FC<Props> = ({ books, getGroupLabel }) => {
                         loading="lazy"
                       />
                       <div className="px-4">
+                        {heading && subtleGroups && (
+                          <div className="text-[10px] font-normal leading-4 text-gray-400">
+                            {heading.label}
+                          </div>
+                        )}
                         <div className="hidden sm:table-cell sm:whitespace-nowrap">
                           {truncate(book.title, 20)}
                         </div>
