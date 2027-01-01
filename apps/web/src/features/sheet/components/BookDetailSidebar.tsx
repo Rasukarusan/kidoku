@@ -5,15 +5,21 @@ import { BookDetailReadModal } from './BookDetailReadModal'
 import { BookDetailEditModal } from './BookDetailEditModal'
 import { useReward } from 'react-rewards'
 import { IoMdClose, IoMdExpand } from 'react-icons/io'
+import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
+import { useHotkeys } from 'react-hotkeys-hook'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useApolloClient, useLazyQuery } from '@apollo/client'
 import { getBookQuery } from '@/features/books/api'
+import { getMemoNavigation } from '../utils/memo-navigation'
 
 interface Props {
   book?: Book
   open: boolean
   onClose: () => void
   onExpandToFullPage: () => void
+  /** 前後の本へ移るときの並び（画面に表示している順） */
+  books?: Book[]
+  onChangeBook?: (book: Book) => void
 }
 
 export const BookDetailSidebar: React.FC<Props> = ({
@@ -21,12 +27,16 @@ export const BookDetailSidebar: React.FC<Props> = ({
   open,
   onClose,
   onExpandToFullPage,
+  books = [],
+  onChangeBook,
 }) => {
   const apolloClient = useApolloClient()
   const [edit, setEdit] = useState(false)
   const [currentBook, setCurrentBook] = useState<Book>(book)
   const [newBook, setNewBook] = useState<Book>(book)
   const [loading, setLoading] = useState(false)
+  // 編集用データの取得中。この間に本が替わると別の本が編集画面に出てしまう
+  const [preparingEdit, setPreparingEdit] = useState(false)
   const { deleteBook, deleting } = useDeleteBook()
   const [fetchBook] = useLazyQuery(getBookQuery, {
     fetchPolicy: 'network-only',
@@ -87,9 +97,10 @@ export const BookDetailSidebar: React.FC<Props> = ({
       setEdit(true)
       return
     }
+    setPreparingEdit(true)
     const { data } = await fetchBook({
       variables: { input: { id: String(book?.id) } },
-    })
+    }).finally(() => setPreparingEdit(false))
     if (data?.book) {
       const fetched = {
         ...book,
@@ -145,6 +156,18 @@ export const BookDetailSidebar: React.FC<Props> = ({
       setEdit(false)
     }
   }
+
+  const { prev, next, position, total } = getMemoNavigation(books, book?.id)
+  const canNavigate = open && !edit && !preparingEdit && !!onChangeBook
+  const showNavigation = !edit && !!onChangeBook && !!(prev || next)
+
+  const moveTo = (target: Book | null) => {
+    if (canNavigate && target) onChangeBook(target)
+  }
+
+  // 入力欄にフォーカスがあるときはuseHotkeysが無視する
+  useHotkeys('left', () => moveTo(prev), { enabled: canNavigate })
+  useHotkeys('right', () => moveTo(next), { enabled: canNavigate })
 
   // タッチイベントハンドラー
   const onTouchStart = (e: React.TouchEvent) => {
@@ -245,7 +268,11 @@ export const BookDetailSidebar: React.FC<Props> = ({
               </div>
 
               {/* コンテンツ */}
-              <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+              {/* 本が替わったら先頭から読めるよう、keyで作り直してスクロール位置を戻す */}
+              <div
+                key={currentBook?.id}
+                className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4"
+              >
                 {edit ? (
                   <BookDetailEditModal
                     currentBook={currentBook}
@@ -266,6 +293,41 @@ export const BookDetailSidebar: React.FC<Props> = ({
                 )}
                 <span id="sidebarRewardId" className="text-center"></span>
               </div>
+
+              {/* 前後の本への移動 */}
+              {showNavigation && (
+                <nav
+                  aria-label="前後の感想"
+                  className="flex items-center justify-between border-t border-gray-200 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => moveTo(prev)}
+                    disabled={!prev || preparingEdit}
+                    title="前の本（←キー）"
+                    className="flex min-h-[44px] min-w-[96px] items-center justify-center rounded-md text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-30"
+                  >
+                    <MdChevronLeft size={24} aria-hidden="true" />
+                    前へ
+                  </button>
+                  <span
+                    className="text-sm tabular-nums text-gray-500"
+                    aria-live="polite"
+                  >
+                    {position ?? '-'} / {total}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => moveTo(next)}
+                    disabled={!next || preparingEdit}
+                    title="次の本（→キー）"
+                    className="flex min-h-[44px] min-w-[96px] items-center justify-center rounded-md text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-30"
+                  >
+                    次へ
+                    <MdChevronRight size={24} aria-hidden="true" />
+                  </button>
+                </nav>
+              )}
             </div>
           </motion.div>
         </>

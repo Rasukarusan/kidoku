@@ -95,6 +95,11 @@ export const Books: React.FC<Props> = ({ bookId, books }) => {
       <BookDetailSidebar
         open={openSidebar}
         book={sidebarBook}
+        books={books}
+        onChangeBook={(book) => {
+          setSidebarBook(book)
+          router.prefetch(`/books/${book.id}`)
+        }}
         onClose={() => {
           apolloClient.refetchQueries({ include: ['GetBooks'] })
           setOpenSidebar(false)
