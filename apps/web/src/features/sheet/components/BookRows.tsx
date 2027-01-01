@@ -104,6 +104,11 @@ export const BookRows: React.FC<Props> = ({ books }) => {
       <BookDetailSidebar
         open={openSidebar}
         book={sidebarBook}
+        books={books}
+        onChangeBook={(book) => {
+          setSidebarBook(book)
+          router.prefetch(`/books/${book.id}`)
+        }}
         onClose={() => {
           setOpenSidebar(false)
           setSidebarBook(null)
