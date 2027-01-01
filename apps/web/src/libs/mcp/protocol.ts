@@ -2,6 +2,7 @@ import {
   getPersonalItem,
   listPersonalItems,
   listPersonalCollections,
+  listPersonalSheets,
 } from '@/libs/collections/personal-items'
 import { getPersonalBook, listPersonalBooks } from '@/libs/books/personal-books'
 
@@ -52,6 +53,17 @@ export const tools = [
   {
     name: 'list_collections',
     description: '自分のコレクションと所属アイテム数を取得します。',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+    annotations,
+  },
+  {
+    name: 'list_sheets',
+    description:
+      '自分の本棚のシート一覧（ID・シート名・本の冊数）を、本棚画面と同じ並び順で取得します。',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -176,7 +188,7 @@ export async function handleMcpRequest(
         scope === 'items:read'
           ? tools
           : tools.filter((tool) =>
-              ['list_books', 'get_book'].includes(tool.name)
+              ['list_sheets', 'list_books', 'get_book'].includes(tool.name)
             ),
     })
   if (request.method !== 'tools/call')
@@ -195,6 +207,11 @@ export async function handleMcpRequest(
     if (Object.keys(args).length)
       return rpcError(request.id, -32602, 'Invalid list_collections arguments')
     return result(content(await listPersonalCollections(userId)))
+  }
+  if (params.name === 'list_sheets') {
+    if (Object.keys(args).length)
+      return rpcError(request.id, -32602, 'Invalid list_sheets arguments')
+    return result(content(await listPersonalSheets(userId)))
   }
   if (params.name === 'list_items') {
     const page = integer(args.page, 1, 1000000)

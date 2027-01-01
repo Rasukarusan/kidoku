@@ -33,7 +33,7 @@ type Props = {
 const bookPermissions = [
   {
     title: '読書記録の一覧・検索',
-    detail: 'タイトル・著者・メモで検索した結果',
+    detail: 'シートの一覧と、タイトル・著者・メモで検索した結果',
   },
   {
     title: '読書記録の詳細',
