@@ -12,6 +12,7 @@ export interface Book {
   impression: string // 感想 ex.) ◎
   memo: string
   finished: string
+  created?: string
   isPublicMemo: boolean
   isPurchasable: boolean
   /** 購入価格（MIST単位の文字列）。null/未設定の場合はグローバル既定額を用いる */

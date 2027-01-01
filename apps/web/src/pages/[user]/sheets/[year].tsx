@@ -51,6 +51,7 @@ export async function getStaticProps(context) {
       isPurchasable: book.isPurchasable,
       price: book.price,
       finished: book.finished,
+      created: book.created,
       month,
       memo,
     }

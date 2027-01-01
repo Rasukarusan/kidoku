@@ -1,16 +1,20 @@
 import { truncate } from '@/utils/string'
 import { Book } from '@/types/book'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { BookDetailSidebar } from './BookDetailSidebar'
+import { BookGroupHeading } from './BookGroupHeading'
+import { getGroupHeadings } from '../utils/sort-books'
 import { useSession } from 'next-auth/react'
 import { MemoPreview } from './MemoPreview'
 import { useRouter } from 'next/router'
 
 interface Props {
   books: Book[]
+  /** 一覧を区切る見出し。同じ見出しが続く本を1つのまとまりとして表示する */
+  getGroupLabel: (book: Book) => string | null
 }
 
-export const BookRows: React.FC<Props> = ({ books }) => {
+export const BookRows: React.FC<Props> = ({ books, getGroupLabel }) => {
   const { data: session } = useSession()
   const router = useRouter()
   const pc = 'hidden sm:table-cell'
@@ -26,6 +30,8 @@ export const BookRows: React.FC<Props> = ({ books }) => {
 
   const isMine =
     session && books.length > 0 && session.user.id === books[0].userId
+
+  const headings = getGroupHeadings(books, getGroupLabel)
 
   return (
     <div className="relative mb-12 overflow-x-auto">
@@ -53,51 +59,64 @@ export const BookRows: React.FC<Props> = ({ books }) => {
           </tr>
         </thead>
         <tbody>
-          {books.map((book, i) => (
-            <tr
-              className="border-b bg-white hover:cursor-pointer hover:bg-gray-50"
-              key={`${book.title}-${i}`}
-              onClick={() => onClickRow(book)}
-            >
-              <td className="p-2 text-center">{i + 1}</td>
-              <th
-                scope="row"
-                className="px-4 py-2 font-medium text-gray-900 sm:px-6"
-              >
-                <div className="flex items-center">
-                  <img
-                    className="object-contain"
-                    src={book.image}
-                    alt={book.title}
-                    width={50}
-                    loading="lazy"
-                  />
-                  <div className="px-4">
-                    <div className="hidden sm:table-cell sm:whitespace-nowrap">
-                      {truncate(book.title, 20)}
+          {books.map((book, i) => {
+            const heading = headings.get(i)
+            return (
+              <Fragment key={`${book.title}-${i}`}>
+                {heading && (
+                  <tr className="border-b bg-gray-100">
+                    <th scope="colgroup" colSpan={6} className="px-4 py-2">
+                      <BookGroupHeading {...heading} />
+                    </th>
+                  </tr>
+                )}
+                <tr
+                  className="border-b bg-white hover:cursor-pointer hover:bg-gray-50"
+                  onClick={() => onClickRow(book)}
+                >
+                  <td className="p-2 text-center">{i + 1}</td>
+                  <th
+                    scope="row"
+                    className="px-4 py-2 font-medium text-gray-900 sm:px-6"
+                  >
+                    <div className="flex items-center">
+                      <img
+                        className="object-contain"
+                        src={book.image}
+                        alt={book.title}
+                        width={50}
+                        loading="lazy"
+                      />
+                      <div className="px-4">
+                        <div className="hidden sm:table-cell sm:whitespace-nowrap">
+                          {truncate(book.title, 20)}
+                        </div>
+                        <div className="sm:hidden">{book.title}</div>
+                        <div className="mt-1 flex justify-between sm:hidden">
+                          <div className="pr-2 text-gray-500">
+                            {book.author}
+                          </div>
+                          <div className="text-gray-500">{book.impression}</div>
+                        </div>
+                      </div>
                     </div>
-                    <div className="sm:hidden">{book.title}</div>
-                    <div className="mt-1 flex justify-between sm:hidden">
-                      <div className="pr-2 text-gray-500">{book.author}</div>
-                      <div className="text-gray-500">{book.impression}</div>
-                    </div>
-                  </div>
-                </div>
-              </th>
-              <td className={`px-6 py-2 ${pc}`}>{book.author}</td>
-              <td className={`px-6 py-2 ${pc} whitespace-nowrap`}>
-                {book.category}
-              </td>
-              <td className={`px-6 py-2 ${pc}`}>{book.impression}</td>
-              {(isMine || book.isPublicMemo) && (
-                <td className={`whitespace-normal px-6 py-2 ${pc}`}>
-                  <div className="line-clamp-2">
-                    <MemoPreview memo={book.memo} />
-                  </div>
-                </td>
-              )}
-            </tr>
-          ))}
+                  </th>
+                  <td className={`px-6 py-2 ${pc}`}>{book.author}</td>
+                  <td className={`px-6 py-2 ${pc} whitespace-nowrap`}>
+                    {book.category}
+                  </td>
+                  <td className={`px-6 py-2 ${pc}`}>{book.impression}</td>
+                  {(isMine || book.isPublicMemo) && (
+                    <td className={`whitespace-normal px-6 py-2 ${pc}`}>
+                      <div className="line-clamp-2">
+                        <MemoPreview memo={book.memo} />
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              </Fragment>
+            )
+          })}
         </tbody>
       </table>
 

@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Book } from '@/types/book'
 import { HoverBook } from './HoverBook'
 import { BookDetailSidebar } from './BookDetailSidebar'
+import { BookGroupHeading } from './BookGroupHeading'
+import { getGroupHeadings } from '../utils/sort-books'
 import { NO_IMAGE } from '@/libs/constants'
 import { AiFillLock } from 'react-icons/ai'
 import { useRouter } from 'next/router'
@@ -10,8 +12,10 @@ import { useApolloClient } from '@apollo/client'
 interface Props {
   bookId: string
   books: Book[]
+  /** 一覧を区切る見出し。同じ見出しが続く本を1つのまとまりとして表示する */
+  getGroupLabel?: (book: Book) => string | null
 }
-export const Books: React.FC<Props> = ({ bookId, books }) => {
+export const Books: React.FC<Props> = ({ bookId, books, getGroupLabel }) => {
   const initialHovers = Array(books.length).fill(false)
   const router = useRouter()
   const [hovers, setHovers] = useState(initialHovers)
@@ -59,35 +63,45 @@ export const Books: React.FC<Props> = ({ bookId, books }) => {
     setHovers(newHovers)
   }
 
+  const headings = getGroupLabel ? getGroupHeadings(books, getGroupLabel) : null
+
   return (
     <>
       <div className="grid grid-cols-3 gap-x-2 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
         {books.map((book, i) => {
+          const heading = headings?.get(i)
           return (
-            <div key={book.title + i} className="">
-              <div className="bg-white px-2 py-4 sm:px-0 sm:py-2">
-                <div
-                  className="relative inline-block"
-                  onMouseEnter={() => onMouseEnter(i)}
-                  onMouseLeave={() => onMouseLeave(i)}
-                >
-                  <img
-                    className="drop-shadow-lg hover:cursor-pointer"
-                    src={book.image === '-' ? NO_IMAGE : book.image}
-                    width={128}
-                    height={186}
-                    onClick={(e) => onClickImage(book, e)}
-                    loading={i > 6 ? 'lazy' : 'eager'}
-                  />
-                  {!book.isPublicMemo && (
-                    <p className="absolute right-[-5px] top-[-3px]">
-                      <AiFillLock size={25} />
-                    </p>
-                  )}
-                  {hovers[i] && <HoverBook book={book} />}
+            <Fragment key={book.title + i}>
+              {heading && (
+                <h3 className="col-span-full border-b border-gray-300 pb-1">
+                  <BookGroupHeading {...heading} />
+                </h3>
+              )}
+              <div>
+                <div className="bg-white px-2 py-4 sm:px-0 sm:py-2">
+                  <div
+                    className="relative inline-block"
+                    onMouseEnter={() => onMouseEnter(i)}
+                    onMouseLeave={() => onMouseLeave(i)}
+                  >
+                    <img
+                      className="drop-shadow-lg hover:cursor-pointer"
+                      src={book.image === '-' ? NO_IMAGE : book.image}
+                      width={128}
+                      height={186}
+                      onClick={(e) => onClickImage(book, e)}
+                      loading={i > 6 ? 'lazy' : 'eager'}
+                    />
+                    {!book.isPublicMemo && (
+                      <p className="absolute right-[-5px] top-[-3px]">
+                        <AiFillLock size={25} />
+                      </p>
+                    )}
+                    {hovers[i] && <HoverBook book={book} />}
+                  </div>
                 </div>
               </div>
-            </div>
+            </Fragment>
           )
         })}
       </div>
