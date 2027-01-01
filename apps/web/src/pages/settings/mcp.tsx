@@ -11,6 +11,7 @@ export default function McpSettings({ endpoint }: { endpoint: string }) {
       id: string
       clientName: string
       clientHost: string | null
+      canWrite: boolean
       expiresAt: string
     }[]
   }>('/api/me/mcp-connections', async (url) => {
@@ -33,13 +34,13 @@ export default function McpSettings({ endpoint }: { endpoint: string }) {
       <h1 className="mb-6 text-2xl font-bold">MCP 接続</h1>
       <p className="mb-2">
         対応アプリの MCP 接続先に次の URL を設定し、Google
-        ログインで読み取りを許可してください。
+        ログインで接続を許可してください。
       </p>
       <code className="mb-6 block break-all rounded bg-gray-100 p-3">
         {endpoint}
       </code>
       <p className="mb-6">
-        許可したアプリは、非公開のメモを含む読書記録を読み取れます。
+        許可したアプリは、非公開のメモを含む読書記録を読み取れます。書き込みも許可すると、本の登録・変更・削除もできます。「読み取りのみ」の接続で書き込むには、接続を解除してから、アプリで接続し直してください。
       </p>
       {error && <p role="alert">接続を取得できませんでした。</p>}
       {message && <p role="alert">{message}</p>}
@@ -58,6 +59,9 @@ export default function McpSettings({ endpoint }: { endpoint: string }) {
                   {connection.clientHost}
                 </span>
               )}
+              <span className="block text-sm text-gray-500">
+                {connection.canWrite ? '読み書き' : '読み取りのみ'}
+              </span>
             </span>
             <button
               className="rounded border px-3 py-2"

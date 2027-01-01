@@ -140,6 +140,27 @@ test('only issues authorization codes after authenticated, untampered consent', 
   expect(prisma.mcpGrant.create).not.toHaveBeenCalled()
 })
 
+test.each([
+  ['on', 'items:read items:write', 'items:read items:write'],
+  [undefined, 'items:read items:write', 'items:read'],
+  ['on', 'items:read', 'items:read'],
+])(
+  'write checkbox %s on a %s request grants %s',
+  async (write, scope, granted) => {
+    await handler(
+      request('authorize', {
+        consent: createConsent('user-1', { ...auth, scope }),
+        decision: 'allow',
+        write,
+      }),
+      response()
+    )
+    expect(prisma.mcpGrant.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ scope: granted }),
+    })
+  }
+)
+
 test('denied consent returns state and access_denied, without issuing a code', async () => {
   const res = response()
   await handler(

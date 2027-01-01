@@ -3,10 +3,12 @@ import { randomUUID } from 'crypto'
 import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/pages/api/auth/[...nextauth]'
 import prisma from '@/libs/prisma'
+import { hasMcpScope, MCP_WRITE_SCOPE } from '@/libs/mcp/scopes'
 import {
   createAuthorizationCode,
   exchangeToken,
   hash,
+  MCP_ITEMS_SCOPE,
   MCP_SCOPE,
   MCP_SCOPES,
   normalizeMcpScope,
@@ -156,7 +158,12 @@ export default async function handler(
       if (body.decision === 'allow')
         redirect.searchParams.set(
           'code',
-          await createAuthorizationCode(session.user.id, auth)
+          await createAuthorizationCode(session.user.id, {
+            ...auth,
+            // 同意画面で書き込みのチェックを外した場合は、読み取りだけを許可する
+            ...(hasMcpScope(auth.scope ?? '', MCP_WRITE_SCOPE) &&
+              body.write !== 'on' && { scope: MCP_ITEMS_SCOPE }),
+          })
         )
       else redirect.searchParams.set('error', 'access_denied')
       res.redirect(303, redirect.toString())

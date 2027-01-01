@@ -2,9 +2,20 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto'
 import type { NextApiRequest } from 'next'
 import prisma from '@/libs/prisma'
 import { fetchClientMetadata, isClientIdUrl } from './client-metadata'
-import { MCP_SCOPE, MCP_ITEMS_SCOPE, MCP_SCOPES } from './scopes'
+import {
+  MCP_SCOPE,
+  MCP_ITEMS_SCOPE,
+  MCP_READ_WRITE_SCOPE,
+  MCP_SCOPES,
+  MCP_WRITE_SCOPE,
+} from './scopes'
 
-export { MCP_SCOPE, MCP_ITEMS_SCOPE, MCP_SCOPES } from './scopes'
+export {
+  MCP_SCOPE,
+  MCP_ITEMS_SCOPE,
+  MCP_READ_WRITE_SCOPE,
+  MCP_SCOPES,
+} from './scopes'
 export const ACCESS_TOKEN_SECONDS = 3600
 const GRANT_SECONDS = 30 * 24 * 3600
 const UNUSED_CLIENT_SECONDS = 24 * 3600
@@ -31,8 +42,9 @@ export function normalizeMcpScope(value: string) {
   )
     throw new OAuthError(
       'invalid_scope',
-      'books:read または items:read を指定してください'
+      'books:read・items:read・items:write のいずれかを指定してください'
     )
+  if (requested.includes(MCP_WRITE_SCOPE)) return MCP_READ_WRITE_SCOPE
   return requested.includes(MCP_ITEMS_SCOPE) ? MCP_ITEMS_SCOPE : MCP_SCOPE
 }
 

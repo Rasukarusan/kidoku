@@ -322,5 +322,9 @@ test('new collection authorization binds its broader scope to consent and grant'
 test('supports a requested scope set without broadening legacy book grants implicitly', () => {
   expect(normalizeMcpScope('books:read')).toBe('books:read')
   expect(normalizeMcpScope('books:read items:read')).toBe('items:read')
+  expect(normalizeMcpScope('items:write')).toBe('items:read items:write')
+  expect(normalizeMcpScope('items:write books:read items:read')).toBe(
+    'items:read items:write'
+  )
   expect(() => normalizeMcpScope('items:read books:write')).toThrow()
 })

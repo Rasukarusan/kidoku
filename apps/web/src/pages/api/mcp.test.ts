@@ -6,6 +6,9 @@ jest.mock('@/libs/prisma', () => ({
   __esModule: true,
   default: { mcpGrant: { findUnique: jest.fn() } },
 }))
+jest.mock('@/libs/graphql/backend-client', () => ({
+  graphqlClient: { execute: jest.fn() },
+}))
 const prisma = jest.requireMock('@/libs/prisma').default
 function response() {
   const res = {
