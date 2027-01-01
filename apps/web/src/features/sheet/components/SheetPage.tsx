@@ -5,6 +5,13 @@ import { Book } from '@/types/book'
 import { BarGraph } from './BarGraph'
 import { Books } from './Books'
 import { BookRows } from './BookRows'
+import {
+  getGroupLabel,
+  getImpressionValue,
+  sortBooks,
+  sortOptions,
+  SortBy,
+} from '../utils/sort-books'
 import { BookDetailSidebar } from './BookDetailSidebar'
 import { BookDetailModal } from './BookDetailModal'
 import { useSession } from 'next-auth/react'
@@ -29,18 +36,6 @@ const CategoryPieChart = dynamic(
   () => import('./CategoryPieChart').then((mod) => mod.CategoryPieChart),
   { ssr: false }
 )
-
-// impressionの値を数値にマッピング
-const getImpressionValue = (impression: string): number => {
-  const map: { [key: string]: number } = {
-    '◎': 4,
-    '◯': 3,
-    '△': 2,
-    '✗': 1,
-    '-': 0,
-  }
-  return map[impression] ?? 0
-}
 
 // グラフで選択した絞り込み条件
 type BookFilter = { key: 'month' | 'category'; value: string }
@@ -88,6 +83,7 @@ export const SheetPage: React.FC<Props> = ({
                 isPublicMemo: boolean
                 isPurchasable: boolean
                 finished: string | null
+                created: string
               }) => ({
                 id: Number(book.id),
                 userId: book.userId,
@@ -102,6 +98,7 @@ export const SheetPage: React.FC<Props> = ({
                 impression: book.impression,
                 memo: book.memo ?? '',
                 finished: book.finished,
+                created: book.created,
                 isPublicMemo: book.isPublicMemo,
                 isPurchasable: book.isPurchasable,
                 sheetId: book.sheetId,
@@ -115,9 +112,7 @@ export const SheetPage: React.FC<Props> = ({
   // 一覧表示か書影表示か
   const [mode, setMode] = useState<'row' | 'grid'>('grid')
   const [filter, setFilter] = useState<BookFilter | null>(null)
-  const [sortBy, setSortBy] = useState<
-    'default' | 'impression_desc' | 'impression_asc' | 'memo_desc' | 'memo_asc'
-  >('default')
+  const [sortBy, setSortBy] = useState<SortBy>('default')
 
   // サイドバー用の状態管理
   const [openSidebar, setOpenSidebar] = useState(false)
@@ -218,30 +213,11 @@ export const SheetPage: React.FC<Props> = ({
     setMode(newMode)
   }
 
-  // ソート処理
-  const sortBooks = (books: Book[]): Book[] => {
-    if (sortBy === 'default') return books
-
-    const sorted = [...books]
-    switch (sortBy) {
-      case 'impression_desc':
-        return sorted.sort(
-          (a, b) =>
-            getImpressionValue(b.impression) - getImpressionValue(a.impression)
-        )
-      case 'impression_asc':
-        return sorted.sort(
-          (a, b) =>
-            getImpressionValue(a.impression) - getImpressionValue(b.impression)
-        )
-      case 'memo_desc':
-        return sorted.sort((a, b) => b.memo.length - a.memo.length)
-      case 'memo_asc':
-        return sorted.sort((a, b) => a.memo.length - b.memo.length)
-      default:
-        return sorted
-    }
-  }
+  const sortedBooks = useMemo(
+    () => sortBooks(currentData, sortBy),
+    [currentData, sortBy]
+  )
+  const groupLabel = (book: Book) => getGroupLabel(book, sortBy, !!isMine)
 
   if (data.length === 0) {
     return (
@@ -349,23 +325,14 @@ export const SheetPage: React.FC<Props> = ({
           <select
             id="sort-select"
             value={sortBy}
-            onChange={(e) =>
-              setSortBy(
-                e.target.value as
-                  | 'default'
-                  | 'impression_desc'
-                  | 'impression_asc'
-                  | 'memo_desc'
-                  | 'memo_asc'
-              )
-            }
+            onChange={(e) => setSortBy(e.target.value as SortBy)}
             className="rounded-md border border-gray-400 bg-gray-50 px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
-            <option value="default">登録順</option>
-            <option value="impression_desc">感想順（高評価）</option>
-            <option value="impression_asc">感想順（低評価）</option>
-            <option value="memo_desc">感想が長い順</option>
-            <option value="memo_asc">感想が短い順</option>
+            {sortOptions.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -399,11 +366,12 @@ export const SheetPage: React.FC<Props> = ({
       <div className="mb-8">
         {mode === 'grid' ? (
           <Books
-            books={sortBooks(currentData)}
+            books={sortedBooks}
+            getGroupLabel={groupLabel}
             bookId={(router.query.book as string) || ''}
           />
         ) : (
-          <BookRows books={sortBooks(currentData)} />
+          <BookRows books={sortedBooks} getGroupLabel={groupLabel} />
         )}
       </div>
 
