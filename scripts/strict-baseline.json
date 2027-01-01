@@ -20,7 +20,7 @@
   "apps/web/src/features/sheet/components/AiSummaries/AiSummaries.tsx": 10,
   "apps/web/src/features/sheet/components/AiSummaries/Confirm.tsx": 4,
   "apps/web/src/features/sheet/components/AiSummaries/useAiHelpers.ts": 13,
-  "apps/web/src/features/sheet/components/BarGraph.test.tsx": 7,
+  "apps/web/src/features/sheet/components/BarGraph.test.tsx": 6,
   "apps/web/src/features/sheet/components/BarGraph.tsx": 4,
   "apps/web/src/features/sheet/components/BookDetailEditModal.tsx": 1,
   "apps/web/src/features/sheet/components/BookDetailModal.tsx": 16,
